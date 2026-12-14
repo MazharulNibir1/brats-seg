@@ -1,9 +1,11 @@
-# Packages for `python -m brats_seg.cli inspect` only. torch and NumPy come from the pod's
-# conda base and must not be reinstalled: always install with --no-deps. Using --target as
-# well leaves every existing package untouched:
+# Packages the pod's conda base lacks. torch 2.9.1 and NumPy 2.3.5 come from that base and must not
+# be reinstalled, so always install with --no-deps. --target also leaves every existing package
+# untouched. From the repository root:
 #   python -m pip install --no-deps --no-cache-dir --target "$HOME/inspect-deps" -r requirements-pod.txt
-#   PYTHONPATH="src:$HOME/inspect-deps" python -m brats_seg.cli inspect --help
-# nibabel 5.3.3 still accepts NumPy 1.x and Python 3.9; newer releases do not.
+#   PYTHONPATH="src:$HOME/inspect-deps" python -m brats_seg.cli evaluate --help
 nibabel==5.3.3
 openpyxl==3.1.5
 et-xmlfile==2.0.0
+monai==1.6.2
+einops==0.8.2
+pyyaml==6.0.3

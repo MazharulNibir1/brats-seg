@@ -1,0 +1,20 @@
+# Reproduce the published fold-0 Dice of the MONAI teacher (reports/design.md, M1b).
+files:
+  release: https://github.com/Project-MONAI/MONAI-extra-test-data/releases/download/0.8.1
+  archive: fold0_f48_ep300_4gpu_dice0_8854.zip
+  archive_sha256: 47ba479743f9d5151654d1232d3e8d3aa68d7e9d68a837ef7b8c644329293d63
+  folds: brats21_folds.json
+  folds_sha256: 8afb8aaafdd8a3f4b1490a080fce6232639092cf9c391d7d3a2e2923228cccab
+protocol:
+  roi: 128
+  overlap: 0.5
+  blending: constant
+  threshold: 0.5
+  window_batch: 4
+check:
+  fold: 0
+  target_dice: 0.8854
+  pass_within: 0.005
+  explain_within: 0.010
+  contrast_cases: 100
+  contrast_seed: 0

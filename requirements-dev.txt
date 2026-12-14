@@ -3,6 +3,7 @@ monai==1.6.2
 einops==0.8.2
 numpy==2.5.5
 nibabel==5.3.3
+pyyaml==6.0.3
 openpyxl==3.1.5
 onnx==1.23.2
 onnxruntime==1.31.1
