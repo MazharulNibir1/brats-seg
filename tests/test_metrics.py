@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from brats_seg.metrics.brats import average_dice, region_dice
+from brats_seg.metrics.brats import average_dice, region_dice, strict_dice
 
 
 def test_region_dice_by_hand() -> None:
@@ -14,6 +14,16 @@ def test_region_dice_by_hand() -> None:
     # region 2 is missed entirely; region 3 is empty in both: skipped
     expected = torch.tensor([2 / 3, torch.nan, 0, torch.nan])
     torch.testing.assert_close(region_dice(prediction, target), expected, equal_nan=True)
+
+
+def test_strict_dice_scores_empty_regions() -> None:
+    target = torch.zeros(4, 2, 2, 2)
+    target[0, 0] = target[2, 0, 0, 0] = 1
+    prediction = torch.zeros_like(target, dtype=torch.bool)
+    prediction[0, 0, 0] = prediction[1, 0, 0] = True
+    # Partly right; false alarm in an empty region; missed; empty in both.
+    expected = torch.tensor([2 / 3, 0, 0, 1])
+    torch.testing.assert_close(strict_dice(prediction, target), expected)
 
 
 def test_region_dice_on_probabilities() -> None:

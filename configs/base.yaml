@@ -21,3 +21,6 @@ protocol:  # validation matches the browser; roi is also the training crop
   blending: constant
   threshold: 0.5
   window_batch: 4
+pilot:  # a short run in its own folder, to measure speed, memory and loss sizes
+  steps: 500
+  skip_steps: 50

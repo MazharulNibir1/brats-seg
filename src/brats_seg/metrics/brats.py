@@ -1,4 +1,4 @@
-"""Dice per region, with MONAI's rule for empty regions."""
+"""Dice per region, under two rules for empty regions."""
 
 import torch
 
@@ -9,6 +9,13 @@ def region_dice(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
     size = target.sum(1)
     dice = 2 * (prediction * target).sum(1) / (prediction.sum(1) + size)
     return dice.where(size > 0, torch.nan)
+
+
+def strict_dice(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+    """As `region_dice`, but a region with no target scores 1 if predicted empty and 0 if not."""
+    empty = ~prediction.flatten(1).any(1)
+    dice = region_dice(prediction, target)
+    return dice.where(target.flatten(1).any(1), empty.to(dice.dtype))
 
 
 def average_dice(scores: torch.Tensor) -> list[float]:

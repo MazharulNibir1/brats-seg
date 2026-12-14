@@ -17,3 +17,6 @@ protocol:
   roi: 16
 distillation:
   teacher: tiny
+pilot:
+  steps: 3
+  skip_steps: 1

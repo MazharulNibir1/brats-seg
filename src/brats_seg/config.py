@@ -104,6 +104,14 @@ class DistillationConfig:
 
 
 @dataclass(frozen=True)
+class PilotConfig:
+    """`skip_steps` are run first but not timed."""
+
+    steps: int
+    skip_steps: int
+
+
+@dataclass(frozen=True)
 class RunConfig:
     """`protocol.roi` is also the size of the training crops."""
 
@@ -114,6 +122,7 @@ class RunConfig:
     augmentation: AugmentationConfig
     protocol: Protocol
     distillation: DistillationConfig
+    pilot: PilotConfig
 
 
 RUN_FILES = ("data.yaml", "student.yaml", "base.yaml", "distill.yaml")

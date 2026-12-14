@@ -5,10 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from brats_seg.utils.environment import describe_environment
 
@@ -85,6 +86,70 @@ def _run_split(args: argparse.Namespace) -> int:
     return 0
 
 
+def _prepare_debug(args: argparse.Namespace) -> None:
+    """Point the arguments at a new synthetic dataset and run `inspect` and `split` on it."""
+    from brats_seg.config import load_run_config
+    from brats_seg.data.dataset import list_cases
+    from brats_seg.data.splits import make_split, write_split
+    from brats_seg.data.synthetic import write_debug_data
+
+    args.out_root = args.out_root / "debug"
+    args.data_root = args.out_root / "data"
+    args.folds, args.splits = args.out_root / "folds.json", args.out_root / "splits.json"
+    shutil.rmtree(args.data_root, ignore_errors=True)
+    write_debug_data(args.data_root, args.folds)
+    args.limit, args.threads = None, 2
+    _run_inspect(args)
+    config = load_run_config(args.config_dir, debug=True)
+    args.splits.unlink(missing_ok=True)
+    write_split(make_split(list_cases(args.data_root, args.folds), config.split), args.splits)
+
+
+def _run_train(args: argparse.Namespace) -> int:
+    """Return 0 if the run finished, 2 if it could not start. Any failure during it raises."""
+    if args.data_root is None and not args.debug:
+        print("give --data-root or set $DATA_ROOT", file=sys.stderr)
+        return 2
+    try:
+        from brats_seg.config import load_run_config, load_teacher_config
+        from brats_seg.data.dataset import list_cases
+        from brats_seg.data.splits import development_cases
+        from brats_seg.engine.trainer import run_training
+        from brats_seg.models.teacher import fetch_folds
+
+        if args.debug:
+            _prepare_debug(args)
+    except ImportError as error:
+        print(f"{error}. {INSTALL_HINT}", file=sys.stderr)
+        return 2
+    environment = _start(args)
+    if environment is None:
+        return 2
+    if environment["free_disk_gib"] < MIN_DISK_GIB:
+        print(f"needs {MIN_DISK_GIB} GiB of free disk", file=sys.stderr)
+        return 2
+    report = args.out_root / "inspect.json"
+    if not report.exists():
+        print(f"run `inspect` first: {report} holds the brain boxes", file=sys.stderr)
+        return 2
+
+    config = load_run_config(args.config_dir, args.debug)
+    if memory := environment["memory_limit_gib"]:
+        limit = min(memory, config.loader.max_memory_gib)
+        config = replace(config, loader=replace(config.loader, max_memory_gib=limit))
+    files = load_teacher_config(args.config_dir / "teacher.yaml").files
+    folds = args.folds if args.debug else fetch_folds(files, args.out_root)
+    splits = args.splits if args.debug else args.config_dir / "splits.json"
+    train, val = development_cases(list_cases(args.data_root, folds), config.split, splits)
+    print(f"{len(train)} train and {len(val)} val cases; the split file matches the data")
+    boxes = {case["case"]: case["brain_box"] for case in json.loads(report.read_text())["cases"]}
+    mode: Literal["full", "pilot", "debug"] = (
+        "pilot" if args.pilot else "debug" if args.debug else "full"
+    )
+    run_training(config, files, args.arm, mode, train, val, boxes, args.out_root)
+    return 0
+
+
 def _run_inspect(args: argparse.Namespace) -> int:
     """Return 0 if the data is clean, 1 if problems were found, 2 if the run could not start."""
     environment = _start(args)
@@ -129,13 +194,15 @@ def _run_inspect(args: argparse.Namespace) -> int:
     return int(failed)
 
 
-def _add_root(parser: argparse.ArgumentParser, flag: str, variable: str, text: str) -> None:
+def _add_root(
+    parser: argparse.ArgumentParser, flag: str, variable: str, text: str, *, optional: bool = False
+) -> None:
     default = os.environ.get(variable)
     parser.add_argument(
         flag,
         type=Path,
         default=default,
-        required=not default,
+        required=not default and not optional,
         help=f"{text} (default: ${variable})",
     )
 
@@ -166,6 +233,23 @@ def main(argv: list[str] | None = None) -> int:
     _add_root(split, "--out-root", "OUT_ROOT", "folder for the teacher's fold file")
     split.add_argument("--config-dir", type=Path, default=Path("configs"))
     split.set_defaults(run=_run_split)
+
+    train = commands.add_parser("train", help="train one student; run again to resume")
+    _add_root(
+        train,
+        "--data-root",
+        "DATA_ROOT",
+        "folder holding the workbook and the cases",
+        optional=True,
+    )
+    _add_root(train, "--out-root", "OUT_ROOT", "folder with inspect.json, for all outputs")
+    train.add_argument("--arm", choices=("baseline", "distill"), required=True)
+    train.add_argument("--config-dir", type=Path, default=Path("configs"))
+    train.add_argument("--pilot", action="store_true", help="short run that measures speed")
+    train.add_argument(
+        "--debug", action="store_true", help="tiny synthetic data and teacher; needs no data root"
+    )
+    train.set_defaults(run=_run_train)
 
     args = parser.parse_args(argv)
     return args.run(args)

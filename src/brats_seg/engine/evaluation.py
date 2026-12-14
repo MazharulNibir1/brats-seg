@@ -1,9 +1,6 @@
 """Reproduce the teacher's published Dice, case by case, so that a stopped run can resume."""
 
-import fcntl
-import json
 import math
-import os
 import random
 import time
 from collections.abc import Callable
@@ -19,47 +16,25 @@ from brats_seg.data.dataset import Case, list_cases
 from brats_seg.data.inspection import REGIONS
 from brats_seg.data.loader import prefetch
 from brats_seg.data.transforms import deterministic
-from brats_seg.engine.inference import pick_device, predict_logits
+from brats_seg.engine.inference import pick_device, predict_logits, report_device
 from brats_seg.metrics.brats import average_dice, region_dice
 from brats_seg.models.teacher import fetch_archive, fetch_folds, load_teacher, open_checkpoint
+from brats_seg.utils.jsonlog import JsonLog
 
 CASES_AHEAD = 3  # about 0.6 GB each while loading
-MIN_GPU_GIB = 16
 
 type Scores = dict[str, list[float | None]]
 
 
-class ResultLog:
-    """One JSON line per case, after a first line that records the settings."""
+class ResultLog(JsonLog):
+    """One line per case."""
 
     def __init__(self, path: Path, settings: dict[str, Any]) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self._file = path.open("a+")
-        try:
-            fcntl.flock(self._file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise RuntimeError(f"another run is already writing to {path}") from None
-        self._file.seek(0)
-        text = self._file.read()
-        complete = text[: text.rfind("\n") + 1]  # a stopped run can leave half a line
-        self._file.truncate(len(complete.encode()))
-        lines = [json.loads(line) for line in complete.splitlines()]
-        if not lines:
-            self._write(settings)
-        elif changed := [k for k in settings | lines[0] if settings.get(k) != lines[0].get(k)]:
-            raise ValueError(
-                f"{path} was made with different {', '.join(changed)}. "
-                "Restore those settings, or move the file away to start again."
-            )
-        self.scores: dict[str, Scores] = {line.pop("case"): line for line in lines[1:]}
-
-    def _write(self, record: dict[str, Any]) -> None:
-        self._file.write(json.dumps(record) + "\n")
-        self._file.flush()
-        os.fsync(self._file.fileno())
+        super().__init__(path, settings)
+        self.scores: dict[str, Scores] = {line.pop("case"): line for line in self.records}
 
     def add(self, case: str, scores: Scores) -> None:
-        self._write({"case": case, **scores})
+        self.write({"case": case, **scores})
         self.scores[case] = scores
 
 
@@ -150,15 +125,7 @@ def check_teacher(
     """Score the cases that have no result yet, then report. `limit` applies to each group."""
     files, check = config.files, config.check
     device = pick_device()
-    print(f"device: {device.type}")
-    if device.type == "cuda":
-        free, total = (size / 2**30 for size in torch.cuda.mem_get_info())
-        print(f"{torch.cuda.get_device_name()}: {free:.1f} of {total:.1f} GiB free")
-        if free < MIN_GPU_GIB:
-            print(f"WARNING less than {MIN_GPU_GIB} GiB free: is another process using the GPU?")
-    else:
-        print("WARNING no CUDA GPU: the full run needs one")
-
+    report_device(device)
     cases = list_cases(data_root, fetch_folds(files, out_root))
     test, contrast = select_cases(cases, check)
     log = ResultLog(

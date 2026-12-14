@@ -7,11 +7,24 @@ from monai.inferers import sliding_window_inference
 
 from brats_seg.config import Protocol
 
+MIN_GPU_GIB = 16
+
 
 def pick_device() -> torch.device:
     if torch.cuda.is_available():
         return torch.device("cuda")
     return torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+
+
+def report_device(device: torch.device) -> None:
+    print(f"device: {device.type}")
+    if device.type == "cuda":
+        free, total = (size / 2**30 for size in torch.cuda.mem_get_info())
+        print(f"{torch.cuda.get_device_name()}: {free:.1f} of {total:.1f} GiB free")
+        if free < MIN_GPU_GIB:
+            print(f"WARNING less than {MIN_GPU_GIB} GiB free: is another process using the GPU?")
+    else:
+        print("WARNING no CUDA GPU: the full run needs one")
 
 
 @torch.inference_mode()
