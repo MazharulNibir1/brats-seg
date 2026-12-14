@@ -2,7 +2,7 @@
 
 Distil MONAI's 62 M-parameter SwinUNETR into a small 3D CNN, test it without leakage, and run it in the browser.
 
-**Labels.** [V] verified: read in source or documentation, or measured. [E] estimate. [U] unknown until a named step. Sources checked 14 December 2026. The pod inspection (M1a) has run; nothing else has.
+**Labels.** [V] verified: read in source or documentation, or measured. [E] estimate. [U] unknown until a named step. Sources checked 14 December 2026. The pod inspection (M1a) and teacher check (M1b) have run; no training has.
 
 **Main decisions**
 
@@ -47,6 +47,19 @@ Distil MONAI's 62 M-parameter SwinUNETR into a small 3D CNN, test it without lea
 | Beyond ±0.010 | Stop. Check, in order: mapping, channel order, label conversion, axis order, overlap, precision |
 
 The tolerance is two-sided because a wrong mapping can *raise* Dice by letting in the teacher's training cases. As a contrast, also score 100 cases from folds 1-4: they should score clearly higher. If not, suspect the mapping.
+
+**M1b result (14 December 2026): pass.** Teacher Dice on fold 0, regions with empty ground truth skipped:
+
+| Cases | TC | WT | ET | Mean |
+|---|---|---|---|---|
+| All 251 | 0.8907 | 0.9139 | 0.8549 | **0.8865** (published: 0.8854) |
+| 44 whose patient is also in the teacher's training folds | 0.8909 | 0.9188 | 0.8333 | 0.8810 |
+| Other 207 | 0.8906 | 0.9129 | 0.8595 | 0.8877 |
+| Contrast: 100 cases the teacher trained on | 0.9220 | 0.9246 | 0.8969 | 0.9145 |
+
+- **Teacher network:** MONAI 1.5.0 changed the `PatchMerging` layer, and the weights still load without an error. Always load the teacher through `load_teacher`, which restores the original layer.
+- **Published score:** the original code's 0.5 threshold had no effect, so 0.8854 appears to be Dice on raw probabilities. On that measure we get 0.8861. Every other result here uses Dice at threshold 0.5.
+- **Speed:** 2.4 s per case in fp32 on the L40S, loading included.
 
 **If time is short, cut in this order:** INT8; WASM tuning beyond "it works"; live occlusion (keep the precomputed maps). Do not cut the leakage-free test, the paired test, the explanation layer or the limitations section.
 
@@ -216,7 +229,7 @@ BraTS 2021 terms, under which the teacher was trained, were not checked. This is
 
 **Plan:** `CacheDataset` with 450 cases (rate 0.5) = 12.3 GiB; the rest load from `.nii.gz` each time. Add about 3 GiB for the process and 2.4 GiB for 8 loader threads: **about 18 GiB of 24** [E]. Each run prints RAM and disk estimates from measured box sizes and refuses to start if the cache would pass 18 GiB.
 
-Normalise before cropping, so cached values match whole-volume inference. `ThreadDataLoader` uses no worker processes, so the 64 MB shared memory is not a limit. Cache the label map, not three channels.
+Normalise before cropping, so cached values match whole-volume inference. Loader threads use no worker processes, so the 64 MB shared memory is not a limit. MONAI's `ThreadDataLoader` ends early without an error when a load fails, so failures must be made to raise. Cache the label map, not three channels.
 
 ### Disk, about 12 GB free
 
