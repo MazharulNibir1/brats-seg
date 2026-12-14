@@ -1,0 +1,297 @@
+# Design
+
+Distil MONAI's 62 M-parameter SwinUNETR into a small 3D CNN, test it without leakage, and run it in the browser.
+
+**Labels.** [V] verified: read in source or documentation, or measured. [E] estimate. [U] unknown until a named step. Sources checked 14 December 2026. Nothing has run on the pod yet.
+
+**Main decisions**
+
+- Student: MONAI `SegResNet` with instance norm and trilinear upsampling. Width 16, 12 or 8, fixed by a browser speed test **before** any training.
+- Distillation: one added term, a temperature-scaled binary KL on sigmoid outputs. Everything else is identical in both arms.
+- Runtime: `onnxruntime-web` 1.31.1 through the `onnxruntime-web/webgpu` import, with WASM as fallback. It supports Conv3D and ConvTranspose3D, but Conv3D is slow. Speed is the main risk.
+- Explanations: precomputed for the sample case; modality occlusion runs live.
+
+## 1. Milestones
+
+"Owner" steps run on the pod or need the owner's decision. Each training run needs the owner's go-ahead.
+
+| # | Work | Who | Done when |
+|---|---|---|---|
+| **M1a** | Inspect the pod and data (below) | Owner runs | Output reviewed; mapping rule agreed |
+| **M1b** | **Reproduce the teacher's fold-0 Dice** | Owner runs | Within tolerance. **Checkpoint** |
+| M2 | Browser speed test with untrained weights, laptop only (section 4). Can overlap M1 | Engineer | Student width fixed. **Checkpoint** |
+| M3 | Splits, data pipeline, training, tests, CI, Dockerfile | Engineer | `--debug` and CI pass |
+| M4a | 500-step pilot of each arm: speed, RAM, loss sizes | Owner runs | Budget in section 7 replaced by measurements. **Checkpoint** |
+| M4b | 1 seed x 2 arms | Owner runs | **Checkpoint before each run** |
+| M5 | One test-set evaluation, statistics, failure cases | Owner runs | Per-case CSV and results table |
+| M6 | ONNX export, precision choice on val, parity | Both | Section 4 checks pass |
+| M7 | Demo and explanations | Engineer | Works from a Pages build |
+| M8 | README, model card, limitations, role mapping | Both | Every claim traces to a file |
+
+**M1a prints, and changes nothing:**
+
+- Python, NumPy and torch versions, the cgroup memory limit and free disk. `pyproject.toml` needs Python 3.12 or later, and the teacher loader uses `np._core`, which NumPy 1.x lacks.
+- Sheet names, column names and five rows of the mapping workbook. Mapping code is written only after this. If no column leads to 2021 IDs, stop and ask.
+- For every case: the five files exist, shape, spacing, orientation, label values (must be within {0, 1, 2, 3}), brain-box size, empty regions, and repeated patient IDs.
+
+**M1b protocol.** Fold-0 cases (251), fp32. Load in the order t2f, t1c, t1n, t2w; convert labels with ET = 3; apply `NormalizeIntensityd(nonzero=True, channel_wise=True)`. No reorientation, respacing or cropping. ROI 128³, constant blending, sigmoid, threshold 0.5. Overlap **0.5**, the original validation default [V: [main.py](https://github.com/Project-MONAI/research-contributions/blob/main/SwinUNETR/BRATS21/main.py)]; 0.6 is only a diagnostic. Dice skips regions with empty ground truth, then averages the three region means, as the original did [V].
+
+| Mean Dice minus 0.8854 | Action |
+|---|---|
+| Within ±0.005 | Pass |
+| ±0.005 to ±0.010 | Explain the gap before continuing |
+| Beyond ±0.010 | Stop. Check, in order: mapping, channel order, label conversion, axis order, overlap, precision |
+
+The tolerance is two-sided because a wrong mapping can *raise* Dice by letting in the teacher's training cases. As a contrast, also score 100 cases from folds 1-4: they should score clearly higher. If not, suspect the mapping.
+
+**If time is short, cut in this order:** INT8; WASM tuning beyond "it works"; live occlusion (keep the precomputed maps). Do not cut the leakage-free test, the paired test, the explanation layer or the limitations section.
+
+## 2. Student and distillation
+
+### Student
+
+`SegResNet(in=4, out=3, norm=INSTANCE affine, blocks_down=(1,2,2,4), blocks_up=(1,1,1), upsample_mode="nontrainable")`. Input 1x4x128³; output logits TC, WT, ET.
+
+| Width | Params [V] | GMAC per 128³ window [V] | fp16 file [E] | 8 windows at the reported Conv3D rate [E] |
+|---|---|---|---|---|
+| 16 | 4.70 M | 148 | 9.4 MB | 28 s |
+| 12 | 2.65 M | 84 | 5.3 MB | 16 s |
+| 8 | 1.18 M | 38 | 2.4 MB | 7 s |
+
+Time = 8 x 2 x GMAC / 84 GFLOP/s, a rate reported on an M3 Max [V: [ORT #34087](https://github.com/microsoft/onnxruntime/issues/34087)]. Ordinary laptops may be several times slower.
+
+Why these operations:
+
+- **Plain convolutions only.** Grouped Conv3D is rejected on WebGPU [V].
+- **Instance norm, not MONAI's default group norm.** It exports to one supported operator and works at width 12.
+- **Trilinear resize, not ConvTranspose3D.** It is MONAI's default, and ConvTranspose3D only reached WebGPU in 1.31.0.
+- **Additive skips.** No full-resolution concatenation. At width 16 the largest fp32 tensor is already 128 MiB, WebGPU's default binding limit.
+
+**Width rule:** the largest width that finishes a case in 20 s or less in M2, leaving 10 s for loading and drawing. Accuracy plays no part, so no data is used. Name the exact MacBook beside every latency figure and do not call it mid-range. Add a lower-spec device if the owner can supply one.
+
+### Loss
+
+- Both arms: `L_seg = soft Dice + BCE` against the labels.
+- KD arm: `L = L_seg + α · T² · KL(σ(t/T) ‖ σ(s/T))`, a Bernoulli KL per voxel and region, averaged over the three regions and brain voxels. A softmax KL would be wrong: the regions overlap.
+- **T = 2, α = 1**, fixed in advance and not tuned. Tuning only the KD arm would favour it.
+- The label loss keeps weight 1 in both arms, so the KL term is the only difference. No feature distillation.
+- The pilot checks that the KL term is finite and is neither negligible nor dominant. Any change is logged and made before M4b.
+
+The teacher is frozen, in eval mode under bf16, and sees the same augmented crop as the student. Logits are never written to disk.
+
+### Training, both arms
+
+- 128³ uniform random crops, batch 4, 22,500 steps (90,000 crops, about 100 epochs).
+- AdamW, learning rate 1e-3, weight decay 1e-5, 500-step warm-up then cosine, gradient clipping at 1.0, bf16.
+- The teacher's own augmentation: three flips (p = 0.5), intensity scale and shift of 0.1. Run on the GPU.
+- One seed (0) per arm for now. The seed is a config value and results are stored per seed, so more can be added without code changes. For each seed, both arms share initial weights, crop order and augmentation, derived from (seed, step) so resuming does not change them.
+- Validation every 2,000 steps. Keep the last and the best (val mean Dice) checkpoints.
+
+**Expected limit:** the teacher was trained on these same cases, so its outputs there may be close to the labels and add little. A null result is reportable.
+
+## 3. Evaluation
+
+### Split
+
+- Test: the 251 fold-0 cases. Remaining folds: 10% val, seeded, the rest train (nominally 900/100).
+- **Group by patient.** IDs sharing `BraTS-GLI-XXXXX` are the same patient, and some have several scans [V: [organiser reply](https://www.synapse.org/Synapse:syn64153130/discussion/threadId=11951)]. Val is drawn by patient. Any train/val case that shares a patient with a test case is dropped and counted.
+- The teacher's own folds cannot be fixed. If it trained on a test patient's other scan, report how many, and repeat the results without those cases.
+- Checkpoint, threshold, precision and width choices use val or timing only, never test. Threshold stays 0.5 with no post-processing.
+
+**Two exceptions to state in the README**
+
+1. M1b scores the *teacher* on the test fold before students exist. No student decision uses that score.
+2. The teacher's checkpoint was itself selected as the best epoch on fold 0 [V: trainer.py]. It never trained on those cases, but its test score is optimistic, and a trace of that selection could reach the KD student.
+
+### Metrics
+
+Per case and region, at 1 mm spacing. "Absent" means no ground-truth voxels; ET can be absent.
+
+| Case | Dice | HD95 |
+|---|---|---|
+| Both present | 2·\|A∩B\| / (\|A\|+\|B\|) | Larger of the two directed 95th-percentile surface distances, mm |
+| Both empty | 1 | 0 |
+| Only one empty | 0 | 373.13 mm, the diagonal of a 240x240x155 volume |
+
+This penalises false alarms and misses. Also report MONAI's convention (skip absent regions) for comparison with 0.8854, the number of absent regions, and medians, since the HD95 penalty dominates means.
+
+Student inference matches the browser: brain-box crop, 128³ windows, overlap 0.5, constant blending. The teacher keeps its original protocol.
+
+### Statistics
+
+- The unit is the case, paired across the two arms. If the test fold holds several scans of one patient, those cases are not independent: report how many, and repeat the primary test on per-patient averages as a check.
+- **Primary:** KD minus baseline, mean Dice over the three regions, two-sided Wilcoxon signed-rank, α = 0.05.
+- **Secondary:** the six region x metric comparisons, Holm-corrected.
+- Report the mean difference with a 95% patient-bootstrap interval (10,000 resamples, fixed seed) before any p-value. The teacher is descriptive only.
+- **Limit of one seed (state in the README):** the test covers new cases for *these two* trained models. It cannot show whether KD would win again on retraining, because training variation is not measured. If seeds are added later, average each case over seeds before testing and show every per-seed difference.
+
+## 4. ONNX and browser
+
+### Operator support, `onnxruntime-web` 1.31.1 (npm `latest`)
+
+Two WebGPU backends exist. The default import uses the deprecated JSEP backend; `onnxruntime-web/webgpu` uses the native one [V: [JSEP_Deprecation.md](https://github.com/microsoft/onnxruntime/blob/v1.31.1/docs/JSEP_Deprecation.md)]. **Use the native one.** The published `webgpu-operators.md` describes JSEP only, so it does not settle native support; the source does.
+
+| Operation | WebGPU, native | WASM |
+|---|---|---|
+| Conv3D | **Yes**, `group=1` only, slow per-element shader [V: [conv.cc](https://github.com/microsoft/onnxruntime/blob/v1.31.1/onnxruntime/core/providers/webgpu/nn/conv.cc), [PR #27917](https://github.com/microsoft/onnxruntime/pull/27917)] | Yes [V: [README](https://github.com/microsoft/onnxruntime/blob/v1.31.1/js/web/README.md) claims all ai.onnx operators] |
+| ConvTranspose3D | **Yes, from 1.31.0**; absent in 1.30.1 [V: [PR #32688](https://github.com/microsoft/onnxruntime/pull/32688), tag comparison]. Its author did not rebuild the browser version | Yes [V: [conv_transpose.cc](https://github.com/microsoft/onnxruntime/blob/v1.31.1/onnxruntime/core/providers/cpu/nn/conv_transpose.cc)] |
+| 3D resize | Nearest; trilinear when batch and channel scales are 1 [V: [resize_impl.cc](https://github.com/microsoft/onnxruntime/blob/v1.31.1/onnxruntime/core/providers/webgpu/tensor/resize_impl.cc)] | Same rule [V: upsample.cc] |
+| Instance norm | Yes, any spatial rank [V: [instance_norm.cc](https://github.com/microsoft/onnxruntime/blob/v1.31.1/onnxruntime/core/providers/webgpu/nn/instance_norm.cc)] | Yes [V] |
+| fp16 | Conv3D was correct and 1.55x faster than fp32 on one machine [V: [PR #32357](https://github.com/microsoft/onnxruntime/pull/32357)]. On JSEP, affected versions silently return zeros. Whole student [U] | Conv3D gives correct output [V: same PR]; no speed gain expected [E] |
+| INT8 | No `QLinearConv` or `ConvInteger` kernel registered [V: [provider](https://github.com/microsoft/onnxruntime/blob/v1.31.1/onnxruntime/core/providers/webgpu/webgpu_execution_provider.cc)] | `QLinearConv` has an N-D path [V: [qlinearconv.cc](https://github.com/microsoft/onnxruntime/blob/v1.31.1/onnxruntime/core/providers/cpu/quantization/qlinearconv.cc)]; speed [U] |
+
+The 1.31.1 browser binary contains the native 3D code paths [V: searched the shipped file].
+
+**Speed evidence conflicts.** ORT #34087 (open) measures Conv3D at 0.08 TFLOP/s on an M3 Max, slower than ORT's native CPU path. PR #32357 reports a full 3D U-Net in under 0.15 s on an M5 Pro, using the older backend. Neither is this student.
+
+### M2 speed test
+
+Export untrained students at widths 16, 12 and 8, in fp32 and fp16. On the development laptop in Chrome, time 8 windows with WebGPU and with WASM (1 and 4 threads) after one warm-up. Record peak memory, nodes that fall back to CPU, and maximum error against PyTorch. Also confirm that one import serves both backends. The test page is throwaway and is not committed.
+
+If width 8 misses 20 s on WebGPU, go in this order:
+
+1. WASM with threads.
+2. Rewrite each Conv3D as MatMul at export; #34087 reports 8.3x on another model. Extra work, so ask first.
+3. **Ask the owner about a 2.5D student.** Nothing so far requires it.
+
+### Export and parity
+
+- Fixed 1x4x128³ input, opset 18. ORT Web 1.31 is reported to read ONNX IR 13 at most.
+- Ship fp16, with inputs and outputs left as fp32. Ship fp32 for devices without `shader-f16`. Both stay under 20 MB at every width (fp32 at width 16 is 18.8 MB). The ORT runtime adds about 7.1 MB compressed [V: measured].
+- INT8 is tried for WASM only, calibrated on train cases, and shipped only if it is faster and loses at most 0.005 val Dice.
+- **Parity:** PyTorch against ONNX Runtime on one fixed tensor in CI. Then 10 test cases, drawn by seed before M5, run in the real browser; report the Dice difference. Target: at most 0.002 per region.
+
+### Page
+
+1. Load the bundled sample case, or the user's own upload of four NIfTI files (`.nii` or `.nii.gz`) matched by suffix, with a manual choice if the names do not match. Show the CC BY-NC 4.0 notice, BraTS citation and attribution sentence next to the sample. Reject any other shape or spacing with a clear message. State that input must be skull-stripped and co-registered.
+2. Normalise non-zero voxels per channel over the whole volume, then crop to the brain box, at least 128 per axis.
+3. Tile at 128³ with overlap 0.5. A box up to 192 per axis needs at most 2x2x2 = 8 windows; the uncropped volume needs 3x3x2 = 18.
+4. Average the logits, apply sigmoid and threshold, then show an overlay in NiiVue 0.69.0 (BSD-2-Clause): slices and 3D. Show measured time and backend.
+
+- **Parity trap:** NIfTI stores the first axis fastest and PyTorch the last. Apply the header scaling, and read voxels before any viewer reorientation.
+- Inference runs in a Web Worker.
+- `coi-serviceworker` 0.1.7 (MIT) supplies the headers WASM threads need. It must be served from our origin and reloads the page once. If blocked, WASM uses one thread.
+- `pages.yml` downloads pinned ORT and NiiVue packages into the site at build time: no CDN and no large binaries in the repo. Images never leave the device.
+
+## 5. Explanations
+
+| Part | When | Shows |
+|---|---|---|
+| Integrated gradients, per modality and region | Precomputed, sample case | Which voxels of which scan raised the region's score |
+| Grad-CAM, deepest decoder level | Precomputed, sample case | Coarse location |
+| Modality occlusion | **Live, any case**, on a button | Drop in mean region probability when one scan is set to zero |
+
+- Precomputed because gradients are not available from the exported inference graph.
+- Target: the sum of one region's logits over voxels the student predicts as that region. Summing every voxel mostly explains background.
+- Integrated gradients uses 32 steps and a zero baseline, which is each scan's brain mean after normalisation. Report the completeness gap.
+- Live occlusion uses one 128³ window centred on the predicted tumour: 1 + 4 = 5 window passes.
+- Sanity check: maps must change when the student's weights are randomised.
+
+**Limits to print beside the maps:** they describe the model, not the disease; zeroing a scan creates an unrealistic input; the four scans are correlated, so credit can shift between them; Grad-CAM is coarse; one sample case proves nothing general; no clinician has reviewed them.
+
+## 6. Licences
+
+| Item | Finding | Plan |
+|---|---|---|
+| BraTS 2023 | "The Data is subject to a CC-BY-NC license"; non-commercial use only, with set citations and an attribution sentence [V: [Synapse terms](https://www.synapse.org/Synapse:syn51156910/wiki/627000), linked to [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)]. No clause in these terms bans sharing a case | One case may be shared non-commercially with attribution, a licence link and a note of changes. Use one real test case, drawn by seed after M5 |
+| MONAI checkpoint | Hosted in an [Apache-2.0 repository](https://github.com/Project-MONAI/MONAI-extra-test-data) [V]; its release has no separate model terms [V] | Credit it; do not re-host it |
+| Student weights | The terms do not mention trained models [V]. Whether weights inherit NC is a legal question [U] | Release weights under CC BY-NC 4.0; code stays MIT |
+| SwinSSM | MIT, © 2026 Imroz Eshan [V] | Keep the notice in `NOTICE` and ported files; credit in README |
+
+BraTS 2021 terms, under which the teacher was trained, were not checked. This is not legal advice.
+
+## 7. Budget
+
+### RAM: the full training set does not fit
+
+| Cached form, fp16 image plus uint8 label | Per case | 900 cases | Under 18 GiB? |
+|---|---|---|---|
+| Full volume: 8.93 M voxels x (4x2 + 1) bytes | 80.4 MB | 67.3 GiB | No |
+| Brain box, about 140x172x140 = 3.37 M voxels [E] | 30.3 MB | 25.4 GiB | **No** (about 637 fit) |
+
+**Plan:** `CacheDataset` with 450 cases (rate 0.5) = 12.7 GiB [E]; the rest load from `.nii.gz` each time. Add about 3 GiB for the process and 2.4 GiB for 8 loader threads: **about 18 GiB of 24** [E]. Each run prints RAM and disk estimates from measured box sizes and refuses to start if the cache would pass 18 GiB.
+
+Normalise before cropping, so cached values match whole-volume inference. `ThreadDataLoader` uses no worker processes, so the 64 MB shared memory is not a limit. Cache the label map, not three channels.
+
+### Disk, about 12 GB free
+
+| Item | Size [E] |
+|---|---|
+| Python packages, without torch | 1.5-2.5 GB |
+| Teacher zip (231 MB [V]) plus extracted file | 0.5 GB |
+| 2 runs x 2 checkpoints x 56 MB (width 16 with AdamW state) | 0.2 GB |
+| Logs, CSVs, ONNX files, 10 saved predictions | 0.3 GB |
+| **Total** | **2.5-3.5 GB** |
+
+Set `TMPDIR` under `/home/jovyan` so installs do not fill the 2 GB `/tmp`. No test-set predictions are saved beyond the 10 parity cases.
+
+### Time on one L40S
+
+Assumes 8-15 TFLOP/s sustained and 4-8 uncached cases loaded per second [E]. The pilot replaces these figures.
+
+| Stage | Arithmetic | Time [E] |
+|---|---|---|
+| M1b teacher test | 251 x 18 windows x 1.48 TFLOP = 6.7 PFLOP, at half speed for fp32 | 15-30 min, plus HD95 |
+| Baseline run | 45,000 uncached loads at 4-8/s; loading is the limit | 1.6-3.1 h |
+| KD run | 90,000 x (1.48 teacher + 0.23-0.89 student) = 154-213 PFLOP | 2.9-7.4 h |
+| Validation per run | 11 passes x 100 cases | 0.3-0.5 h |
+| **Both runs** | baseline + KD + validation | **5-12 h** |
+
+Runs resume automatically from the last checkpoint, saved every 500 steps, because the pod may stop idle sessions. GPU memory at batch 4 is unknown until the pilot; use batch 2 and 45,000 steps in *both* arms if it does not fit.
+
+## 8. Modules
+
+All paths are in the existing scaffold unless marked **new**.
+
+| Module | Interface |
+|---|---|
+| `config.py` | YAML files to one typed config; unknown keys fail |
+| `cli.py` | `inspect`, `split`, `train`, `evaluate`, `explain`, `export`, `parity`; every command accepts `--debug` |
+| `data/dataset.py` | Mapping file + folds + data root to a case list. **Raises** on any unmapped, duplicate or incomplete case. Builds patient-grouped splits |
+| `data/transforms.py` | `deterministic(cfg)` for CPU caching; `random_gpu(batch, seed, step)` |
+| `data/loader.py` | Case list to cached `ThreadDataLoader`; RAM estimate |
+| `models/student.py`, `registry.py` | Config to student; name to model (student, teacher, tiny stand-in teacher) |
+| `losses/segmentation.py`, `distillation.py` | (logits, target) to scalar; (student, teacher, brain mask, T) to scalar |
+| `engine/trainer.py` | One Lightning module. `teacher=None` is the baseline; a teacher adds only the KL term |
+| `engine/inference.py` | (model, volume, protocol) to logits, for both protocols |
+| `engine/checkpoint.py` | Last and best; find and resume |
+| `metrics/brats.py` | (prediction, target) to Dice and HD95 per region, under both empty-region rules |
+| `xai/saliency.py` | (model, window, region, method) to map, plus completeness gap |
+| `export/onnx_export.py`, `parity.py` | Checkpoint to fp32, fp16 and INT8 files; (reference, candidate) to error report |
+| `web/src/*.js` | `nifti` load and checks; `sliding_window` crop, tile, blend; `inference` worker; `viewer` NiiVue; `main` page |
+
+Split case IDs are written to `configs/splits.json` (**new**: makes the split public and checkable).
+
+Other new or renamed files:
+
+| File | Why |
+|---|---|
+| `src/brats_seg/metrics/stats.py` | Paired tests; separate from per-case metrics |
+| `src/brats_seg/utils/efficiency.py` | Parameter count and latency for the README |
+| `NOTICE` | Required credits |
+| `web/coi-serviceworker.js` | Must be its own same-origin file |
+| `scripts/setup_env.sh` to `setup_pod.sh`; `train_teacher.sh` to `train_baseline.sh` | Match the agreed script names; no teacher is trained |
+
+**Tests**, synthetic data only: mapping failures, channel order, label conversion, patient-disjoint splits, every row of the empty-region table, KL equals zero for identical logits, baseline equals KD with α = 0, model shapes, resume, ONNX parity.
+
+### SwinSSM port ([commit fd6dd60](https://github.com/Yok4ai/SwinSSM/tree/fd6dd6065dba19fc2e7345d98cb11b9d63e6da71))
+
+| Source | Goes to | Change, and problems found |
+|---|---|---|
+| `convert_labels.py` | `data/transforms.py` | Same mapping as MONAI 1.6.2's `ConvertToMultiChannelBasedOnBratsClassesd(et_label=3)` (default 4), so call that. Add a label-value check; neither has one |
+| `augmentations.py` | `data/transforms.py` | Split deterministic and random. **Bug:** elastic deformation interpolates labels bilinearly, giving fractional labels. Its reorientation, respacing and percentile scaling do not match the teacher. Drop all of these |
+| `dataset_setup.py` | `data/dataset.py` | **Wrong channel order for this teacher** (t1c, t1n, t2f, t2w). Silently skips incomplete cases; must raise |
+| `validation.py` | `engine/inference.py`, `metrics/brats.py` | **Bugs:** an absent region becomes Dice 0 in its region mean; infinite HD95 values are dropped, hiding missed regions; outlier filtering can misalign cases once NaNs are removed. Drop the volume thresholds (250/150/100), tuned on its own validation set, and its random case-level split |
+| `visualizations.py` | `xai/saliency.py` | Loads weights with `strict=False`, squeezes the whole brain to 96³, uses 4 integration steps and sums every voxel. All replaced as in section 5 |
+| `efficiency_metrics.py` | `utils/efficiency.py` | Keep parameters and latency; add MPS synchronisation |
+| `statistical_tests.py` | `metrics/stats.py` | **Bug:** the test uses A - B but the reported difference is B - A, so one-sided results read backwards. Bootstrap is unseeded and NaNs are unhandled. Add Holm correction and patient grouping |
+
+## 9. Owner decisions (14 December 2026)
+
+1. **Test fold:** scoring the teacher on it in M1b is accepted, with both exceptions in section 3 disclosed in the README.
+2. **Shared patients:** train/val cases that share a patient with a test case are dropped and counted.
+3. **Targets:** 20 MB covers the model only. Latency is reported for the named MacBook, plus a lower-spec device if available.
+4. **Too slow at width 8:** the MatMul rewrite may be tried before 2.5D is discussed.
+5. **Prior-work scope:** test-time augmentation and plain saliency are left out.
+6. **Sample and weights:** one real BraTS case, with licence notice and citation beside it. Student weights are CC BY-NC 4.0. Users can also upload their own NIfTI files.
+7. **Seeds:** one per arm, with per-case paired tests and the single seed listed as a limitation. The code stays ready for more.
