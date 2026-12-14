@@ -1,0 +1,14 @@
+context/*
+!context/.gitkeep
+data/
+outputs/
+*.ckpt
+*.pt
+*.pth
+*.nii
+*.nii.gz
+__pycache__/
+.venv/
+.DS_Store
+runs/
+*.egg-info/
