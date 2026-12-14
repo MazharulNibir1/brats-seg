@@ -6,7 +6,7 @@ Distil MONAI's 62 M-parameter SwinUNETR into a small 3D CNN, test it without lea
 
 **Main decisions**
 
-- Student: MONAI `SegResNet` with instance norm and trilinear upsampling. Width 16, 12 or 8, fixed by a browser speed test **before** any training.
+- Student: MONAI `SegResNet` with instance norm and trilinear upsampling. Width 16 (4.70 M parameters), fixed by a browser speed test **before** any training ([results](../docs/browser_speed.md)).
 - Distillation: one added term, a temperature-scaled binary KL on sigmoid outputs. Everything else is identical in both arms.
 - Runtime: `onnxruntime-web` 1.31.1 through the `onnxruntime-web/webgpu` import, with WASM as fallback. It supports Conv3D and ConvTranspose3D, but Conv3D is slow. Speed is the main risk.
 - Explanations: precomputed for the sample case; modality occlusion runs live.
@@ -295,3 +295,4 @@ Other new or renamed files:
 5. **Prior-work scope:** test-time augmentation and plain saliency are left out.
 6. **Sample and weights:** one real BraTS case, with licence notice and citation beside it. Student weights are CC BY-NC 4.0. Users can also upload their own NIfTI files.
 7. **Seeds:** one per arm, with per-case paired tests and the single seed listed as a limitation. The code stays ready for more.
+8. **Student width:** 16, confirmed after the M2 speed test (16.0 s for 8 windows, fp16 on WebGPU, on the named MacBook).
