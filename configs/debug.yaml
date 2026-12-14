@@ -1,0 +1,19 @@
+# Replaces values in the other files for `train --debug`: one epoch on tiny synthetic volumes.
+split:
+  val_fraction: 0.34
+  expected_test: 1
+  expected_dropped: 1
+  expected_train_and_val: 3
+student:
+  width: 8
+training:
+  batch_size: 1
+  steps: 2
+  warmup_steps: 1
+  validate_every: 1
+  checkpoint_every: 1
+  log_every: 1
+protocol:
+  roi: 16
+distillation:
+  teacher: tiny

@@ -1,0 +1,14 @@
+# Which cases are used for what, and how they are held in memory (reports/design.md, sections 3, 7).
+split:
+  test_fold: 0
+  val_fraction: 0.1  # of the patients left after the test fold
+  seed: 0
+  expected_test: 251
+  expected_dropped: 44  # not in the test fold, but the same patient as a test case
+  expected_train_and_val: 956
+loader:
+  cache_rate: 0.5  # share of the train cases kept in memory; the rest are read every time
+  threads: 8
+  cases_ahead: 24  # 6 batches; cached cases pass through at once, so the threads stay busy
+  max_cache_gib: 18.0
+  max_memory_gib: 24.0  # the pod's limit for everything together

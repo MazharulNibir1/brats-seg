@@ -21,7 +21,7 @@ from brats_seg.data.loader import prefetch
 from brats_seg.data.transforms import deterministic
 from brats_seg.engine.inference import pick_device, predict_logits
 from brats_seg.metrics.brats import average_dice, region_dice
-from brats_seg.models.teacher import fetch_verified, load_teacher, open_checkpoint
+from brats_seg.models.teacher import fetch_archive, fetch_folds, load_teacher, open_checkpoint
 
 CASES_AHEAD = 3  # about 0.6 GB each while loading
 MIN_GPU_GIB = 16
@@ -159,10 +159,7 @@ def check_teacher(
     else:
         print("WARNING no CUDA GPU: the full run needs one")
 
-    folds = fetch_verified(
-        f"{files.release}/{files.folds}", files.folds_sha256, out_root / files.folds
-    )
-    cases = list_cases(data_root, folds)
+    cases = list_cases(data_root, fetch_folds(files, out_root))
     test, contrast = select_cases(cases, check)
     log = ResultLog(
         out_root / "teacher_check" / "results.jsonl",
@@ -177,10 +174,7 @@ def check_teacher(
     )
 
     if todo:
-        archive = fetch_verified(
-            f"{files.release}/{files.archive}", files.archive_sha256, out_root / files.archive
-        )
-        model = load_teacher(open_checkpoint(archive)).to(device)
+        model = load_teacher(open_checkpoint(fetch_archive(files, out_root))).to(device)
         transform = deterministic()
         samples = prefetch(
             lambda case: transform({"image": case.images, "label": case.label}), todo, CASES_AHEAD

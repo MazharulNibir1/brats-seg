@@ -1,0 +1,23 @@
+# Training settings shared by both arms (reports/design.md, section 2). Fixed before any run.
+training:
+  seed: 0
+  batch_size: 4  # if it does not fit, use 2 with 45000 steps in BOTH arms
+  steps: 22500
+  learning_rate: 1.0e-3
+  weight_decay: 1.0e-5
+  warmup_steps: 500
+  gradient_clip: 1.0
+  precision: bf16-mixed
+  validate_every: 2000
+  checkpoint_every: 500
+  log_every: 50
+augmentation:  # as the teacher was trained
+  flip: 0.5
+  scale: 0.1
+  shift: 0.1
+protocol:  # validation matches the browser; roi is also the training crop
+  roi: 128
+  overlap: 0.5
+  blending: constant
+  threshold: 0.5
+  window_batch: 4

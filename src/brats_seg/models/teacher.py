@@ -12,6 +12,8 @@ import torch
 from monai.networks.nets import SwinUNETR
 from monai.networks.nets.swin_unetr import PatchMergingV2
 
+from brats_seg.config import TeacherFiles
+
 # The checkpoint also stores best_acc as a NumPy scalar, under NumPy 1.x's module path.
 NUMPY_SCALAR: list[Any] = [
     (np._core.multiarray.scalar, "numpy.core.multiarray.scalar"),  # type: ignore[attr-defined]
@@ -50,6 +52,18 @@ def fetch_verified(url: str, sha256: str, path: Path) -> Path:
     if actual != sha256:
         raise ValueError(f"{source} has SHA-256 {actual}, expected {sha256}. Delete it and rerun.")
     return source.rename(path)
+
+
+def fetch_folds(files: TeacherFiles, folder: Path) -> Path:
+    return fetch_verified(
+        f"{files.release}/{files.folds}", files.folds_sha256, folder / files.folds
+    )
+
+
+def fetch_archive(files: TeacherFiles, folder: Path) -> Path:
+    return fetch_verified(
+        f"{files.release}/{files.archive}", files.archive_sha256, folder / files.archive
+    )
 
 
 def open_checkpoint(archive: Path) -> BinaryIO:

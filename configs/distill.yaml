@@ -1,0 +1,5 @@
+# The only difference between the two arms. Fixed in advance, not tuned.
+distillation:
+  teacher: swin_unetr
+  temperature: 2.0
+  alpha: 1.0

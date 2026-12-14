@@ -63,6 +63,28 @@ def _run_evaluate(args: argparse.Namespace) -> int:
     return int(not check_teacher(config, args.data_root, args.out_root, args.limit))
 
 
+def _run_split(args: argparse.Namespace) -> int:
+    """Return 0 if the split file is correct and in place, 2 if the run could not start."""
+    if _start(args) is None:
+        return 2
+    try:
+        from brats_seg.config import load_run_config, load_teacher_config
+        from brats_seg.data.dataset import list_cases
+        from brats_seg.data.splits import make_split, write_split
+        from brats_seg.models.teacher import fetch_folds
+    except ImportError as error:
+        print(f"{error}. {INSTALL_HINT}", file=sys.stderr)
+        return 2
+    folds = fetch_folds(load_teacher_config(args.config_dir / "teacher.yaml").files, args.out_root)
+    split = make_split(list_cases(args.data_root, folds), load_run_config(args.config_dir).split)
+    path = args.config_dir / "splits.json"
+    write_split(split, path)
+    for name, cases in asdict(split).items():
+        print(f"{name}: {len(cases)} cases")
+    print(f"== no patient is in more than one of train, val and test; written to {path}")
+    return 0
+
+
 def _run_inspect(args: argparse.Namespace) -> int:
     """Return 0 if the data is clean, 1 if problems were found, 2 if the run could not start."""
     environment = _start(args)
@@ -136,6 +158,14 @@ def main(argv: list[str] | None = None) -> int:
         "--limit", type=_positive, help="quick run: only the first N test and N contrast cases"
     )
     evaluate.set_defaults(run=_run_evaluate)
+
+    split = commands.add_parser(
+        "split", help="write the patient-disjoint train, val and test cases"
+    )
+    _add_root(split, "--data-root", "DATA_ROOT", "folder holding the workbook and the cases")
+    _add_root(split, "--out-root", "OUT_ROOT", "folder for the teacher's fold file")
+    split.add_argument("--config-dir", type=Path, default=Path("configs"))
+    split.set_defaults(run=_run_split)
 
     args = parser.parse_args(argv)
     return args.run(args)

@@ -1,7 +1,8 @@
-"""YAML files to typed configs. Unknown or missing keys fail."""
+"""YAML files to typed configs. Unknown keys, missing keys and wrong types fail."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -43,9 +44,118 @@ class TeacherConfig:
     check: TeacherCheck
 
 
+@dataclass(frozen=True)
+class SplitConfig:
+    """The expected case counts make a changed dataset or fold file fail."""
+
+    test_fold: int
+    val_fraction: float
+    seed: int
+    expected_test: int
+    expected_dropped: int
+    expected_train_and_val: int
+
+
+@dataclass(frozen=True)
+class LoaderConfig:
+    """Memory and speed only: none of these values changes what a run learns."""
+
+    cache_rate: float
+    threads: int
+    cases_ahead: int
+    max_cache_gib: float
+    max_memory_gib: float
+
+
+@dataclass(frozen=True)
+class StudentConfig:
+    width: int
+
+
+@dataclass(frozen=True)
+class TrainingConfig:
+    seed: int
+    batch_size: int
+    steps: int
+    learning_rate: float
+    weight_decay: float
+    warmup_steps: int
+    gradient_clip: float
+    precision: str
+    validate_every: int
+    checkpoint_every: int
+    log_every: int
+
+
+@dataclass(frozen=True)
+class AugmentationConfig:
+    """`flip` is a probability per axis; `scale` and `shift` are the largest change either way."""
+
+    flip: float
+    scale: float
+    shift: float
+
+
+@dataclass(frozen=True)
+class DistillationConfig:
+    teacher: str
+    temperature: float
+    alpha: float
+
+
+@dataclass(frozen=True)
+class RunConfig:
+    """`protocol.roi` is also the size of the training crops."""
+
+    split: SplitConfig
+    loader: LoaderConfig
+    student: StudentConfig
+    training: TrainingConfig
+    augmentation: AugmentationConfig
+    protocol: Protocol
+    distillation: DistillationConfig
+
+
+RUN_FILES = ("data.yaml", "student.yaml", "base.yaml", "distill.yaml")
+
+
+def _build[Section](kind: type[Section], values: Any, where: str) -> Section:
+    if not isinstance(values, dict):
+        raise TypeError(f"{where} must hold named values")
+    section = kind(**values)
+    for field in fields(kind):  # type: ignore[arg-type]
+        value = values[field.name]
+        allowed = (int, float) if field.type is float else field.type
+        # YAML reads 1e-3 as text (it needs 1.0e-3), and bool is a kind of int.
+        if not isinstance(value, allowed) or isinstance(value, bool):  # type: ignore[arg-type]
+            raise TypeError(f"{where}.{field.name} has the wrong type: {value!r}")
+    return section
+
+
+def _load[Config](
+    config: type[Config], documents: list[Path], overrides: Path | None = None
+) -> Config:
+    """Each section of `config` must be in exactly one of the files. `overrides` replaces values."""
+    sections: dict[str, Any] = {}
+    for path in documents:
+        document = yaml.safe_load(path.read_text())
+        if repeated := sections.keys() & document.keys():
+            raise ValueError(f"{path} repeats {sorted(repeated)}")
+        sections |= document
+    if overrides:
+        for name, values in yaml.safe_load(overrides.read_text()).items():
+            sections[name] = sections.get(name, {}) | values
+    kinds = {field.name: field.type for field in fields(config)}  # type: ignore[arg-type]
+    if sections.keys() != kinds.keys():
+        names = ", ".join(map(str, documents))
+        raise ValueError(f"{names} must have exactly the sections {list(kinds)}")
+    return config(**{name: _build(kind, sections[name], name) for name, kind in kinds.items()})  # type: ignore[arg-type]
+
+
 def load_teacher_config(path: Path) -> TeacherConfig:
-    sections = {"files": TeacherFiles, "protocol": Protocol, "check": TeacherCheck}
-    document = yaml.safe_load(path.read_text())
-    if document.keys() != sections.keys():
-        raise ValueError(f"{path} must have exactly the sections {list(sections)}")
-    return TeacherConfig(**{name: kind(**document[name]) for name, kind in sections.items()})
+    return _load(TeacherConfig, [path])
+
+
+def load_run_config(folder: Path, debug: bool = False) -> RunConfig:
+    overrides = folder / "debug.yaml" if debug else None
+    return _load(RunConfig, [folder / name for name in RUN_FILES], overrides)
