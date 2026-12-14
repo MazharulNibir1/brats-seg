@@ -2,7 +2,7 @@
 
 Distil MONAI's 62 M-parameter SwinUNETR into a small 3D CNN, test it without leakage, and run it in the browser.
 
-**Labels.** [V] verified: read in source or documentation, or measured. [E] estimate. [U] unknown until a named step. Sources checked 14 December 2026. Nothing has run on the pod yet.
+**Labels.** [V] verified: read in source or documentation, or measured. [E] estimate. [U] unknown until a named step. Sources checked 14 December 2026. The pod inspection (M1a) has run; nothing else has.
 
 **Main decisions**
 
@@ -33,6 +33,10 @@ Distil MONAI's 62 M-parameter SwinUNETR into a small 3D CNN, test it without lea
 - Python, NumPy and torch versions, the cgroup memory limit and free disk. `pyproject.toml` needs Python 3.12 or later, and the teacher loader uses `np._core`, which NumPy 1.x lacks.
 - Sheet names, column names and five rows of the mapping workbook. Mapping code is written only after this. If no column leads to 2021 IDs, stop and ask.
 - For every case: the five files exist, shape, spacing, orientation, label values (must be within {0, 1, 2, 3}), brain-box size, empty regions, and repeated patient IDs.
+
+**M1a result (14 December 2026).** Python 3.12.15, NumPy 2.3.5, torch 2.9.1, 24 GiB limit, 11.9 GiB free disk; MONAI and einops are missing. All 1251 cases are complete and readable, on one geometry (240x240x155, 1 mm, LPS), with labels within {0, 1, 2, 3}. ET is empty in 33 cases and TC in 6.
+
+**Mapping rule:** look up the 2023 folder name in column `BraTS2023` of `Sheet1` and take column `BraTS2021`. All 1251 cases match exactly one fold-file ID, and the fold sizes are 251/250/250/250/250. Never match by number: it differs in 118 cases.
 
 **M1b protocol.** Fold-0 cases (251), fp32. Load in the order t2f, t1c, t1n, t2w; convert labels with ET = 3; apply `NormalizeIntensityd(nonzero=True, channel_wise=True)`. No reorientation, respacing or cropping. ROI 128³, constant blending, sigmoid, threshold 0.5. Overlap **0.5**, the original validation default [V: [main.py](https://github.com/Project-MONAI/research-contributions/blob/main/SwinUNETR/BRATS21/main.py)]; 0.6 is only a diagnostic. Dice skips regions with empty ground truth, then averages the three region means, as the original did [V].
 
@@ -95,6 +99,7 @@ The teacher is frozen, in eval mode under bf16, and sees the same augmented crop
 
 - Test: the 251 fold-0 cases. Remaining folds: 10% val, seeded, the rest train (nominally 900/100).
 - **Group by patient.** IDs sharing `BraTS-GLI-XXXXX` are the same patient, and some have several scans [V: [organiser reply](https://www.synapse.org/Synapse:syn64153130/discussion/threadId=11951)]. Val is drawn by patient. Any train/val case that shares a patient with a test case is dropped and counted.
+- Measured: 1133 patients, 118 with two scans. 44 patients have one scan in fold 0 and one outside it, so 44 cases are dropped, leaving **956** for train and val. The other 207 test cases have no patient in the teacher's training folds.
 - The teacher's own folds cannot be fixed. If it trained on a test patient's other scan, report how many, and repeat the results without those cases.
 - Checkpoint, threshold, precision and width choices use val or timing only, never test. Threshold stays 0.5 with no post-processing.
 
@@ -207,9 +212,9 @@ BraTS 2021 terms, under which the teacher was trained, were not checked. This is
 | Cached form, fp16 image plus uint8 label | Per case | 900 cases | Under 18 GiB? |
 |---|---|---|---|
 | Full volume: 8.93 M voxels x (4x2 + 1) bytes | 80.4 MB | 67.3 GiB | No |
-| Brain box, about 140x172x140 = 3.37 M voxels [E] | 30.3 MB | 25.4 GiB | **No** (about 637 fit) |
+| Brain box, mean 3.26 M voxels [V: M1a] | 29.4 MB | 24.6 GiB | **No** (about 658 fit) |
 
-**Plan:** `CacheDataset` with 450 cases (rate 0.5) = 12.7 GiB [E]; the rest load from `.nii.gz` each time. Add about 3 GiB for the process and 2.4 GiB for 8 loader threads: **about 18 GiB of 24** [E]. Each run prints RAM and disk estimates from measured box sizes and refuses to start if the cache would pass 18 GiB.
+**Plan:** `CacheDataset` with 450 cases (rate 0.5) = 12.3 GiB; the rest load from `.nii.gz` each time. Add about 3 GiB for the process and 2.4 GiB for 8 loader threads: **about 18 GiB of 24** [E]. Each run prints RAM and disk estimates from measured box sizes and refuses to start if the cache would pass 18 GiB.
 
 Normalise before cropping, so cached values match whole-volume inference. `ThreadDataLoader` uses no worker processes, so the 64 MB shared memory is not a limit. Cache the label map, not three channels.
 
