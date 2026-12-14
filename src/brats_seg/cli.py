@@ -8,8 +8,13 @@ import os
 import sys
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 from brats_seg.utils.environment import describe_environment
+
+INSTALL_HINT = "Install as shown in requirements-pod.txt, then rerun."
+MIN_DISK_GIB = 1  # the teacher archive is 0.23 GB
+MIN_MEMORY_GIB = 8  # model, CUDA libraries and three prefetched cases
 
 
 def _positive(text: str) -> int:
@@ -19,31 +24,57 @@ def _positive(text: str) -> int:
     return value
 
 
-def _run_inspect(args: argparse.Namespace) -> int:
-    """Return 0 if the data is clean, 1 if problems were found, 2 if the run could not start."""
-    data_root, out_root = args.data_root.resolve(), args.out_root.resolve()
-    if not data_root.is_dir():
-        print(f"data root is not a folder: {data_root}", file=sys.stderr)
-        return 2
-    if data_root in (out_root, *out_root.parents):
+def _start(args: argparse.Namespace) -> dict[str, Any] | None:
+    """Resolve and check both roots, then describe the machine. None if the run cannot start."""
+    args.data_root, args.out_root = args.data_root.resolve(), args.out_root.resolve()
+    if not args.data_root.is_dir():
+        print(f"data root is not a folder: {args.data_root}", file=sys.stderr)
+        return None
+    if args.data_root in (args.out_root, *args.out_root.parents):
         print("the output folder must be outside the data root", file=sys.stderr)
-        return 2
-    out_root.mkdir(parents=True, exist_ok=True)
-    environment = describe_environment(out_root)
+        return None
+    args.out_root.mkdir(parents=True, exist_ok=True)
+    environment = describe_environment(args.out_root)
     print("== environment")
     for name, value in environment.items():
         if name != "warnings":
             print(f"{name}: {value}")
     for warning in environment["warnings"]:
         print(f"WARNING {warning}")
+    return environment
 
+
+def _run_evaluate(args: argparse.Namespace) -> int:
+    """Return 0 if the published score was reproduced, 1 if not, 2 if the run could not start."""
+    environment = _start(args)
+    if environment is None:
+        return 2
+    memory = environment["memory_limit_gib"]
+    if environment["free_disk_gib"] < MIN_DISK_GIB or (memory and memory < MIN_MEMORY_GIB):
+        print(f"needs {MIN_DISK_GIB} GiB disk and {MIN_MEMORY_GIB} GiB RAM", file=sys.stderr)
+        return 2
+    try:
+        from brats_seg.config import load_teacher_config
+        from brats_seg.engine.evaluation import check_teacher
+    except ImportError as error:
+        print(f"{error}. {INSTALL_HINT}", file=sys.stderr)
+        return 2
+    config = load_teacher_config(args.config)
+    return int(not check_teacher(config, args.data_root, args.out_root, args.limit))
+
+
+def _run_inspect(args: argparse.Namespace) -> int:
+    """Return 0 if the data is clean, 1 if problems were found, 2 if the run could not start."""
+    environment = _start(args)
+    if environment is None:
+        return 2
     try:
         from brats_seg.data import inspection
     except ImportError as error:
-        print(f"{error}. Install as shown in requirements-pod.txt, then rerun.", file=sys.stderr)
+        print(f"{error}. {INSTALL_HINT}", file=sys.stderr)
         return 2
 
-    folder = inspection.scan_folder(data_root)
+    folder = inspection.scan_folder(args.data_root)
     workbooks = {}
     for path in folder.workbooks:
         print(f"== workbook {path.name}")
@@ -62,10 +93,10 @@ def _run_inspect(args: argparse.Namespace) -> int:
     print("== data")
     inspection.print_summary(summary)
 
-    report_path = out_root / "inspect.json"
+    report_path = args.out_root / "inspect.json"
     document = {
         "environment": environment,
-        "data_root": str(data_root),
+        "data_root": str(args.data_root),
         "workbooks": workbooks,
         "summary": summary,
         "cases": [asdict(report) for report in reports],
@@ -96,6 +127,16 @@ def main(argv: list[str] | None = None) -> int:
     inspect.add_argument("--limit", type=_positive, help="inspect only the first N cases")
     inspect.add_argument("--threads", type=_positive, default=8)
     inspect.set_defaults(run=_run_inspect)
+
+    evaluate = commands.add_parser("evaluate", help="reproduce the teacher's published Dice")
+    _add_root(evaluate, "--data-root", "DATA_ROOT", "folder holding the workbook and the cases")
+    _add_root(evaluate, "--out-root", "OUT_ROOT", "folder for the teacher files and the results")
+    evaluate.add_argument("--config", type=Path, default=Path("configs/teacher.yaml"))
+    evaluate.add_argument(
+        "--limit", type=_positive, help="quick run: only the first N test and N contrast cases"
+    )
+    evaluate.set_defaults(run=_run_evaluate)
+
     args = parser.parse_args(argv)
     return args.run(args)
 
