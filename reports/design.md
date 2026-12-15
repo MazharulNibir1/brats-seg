@@ -183,6 +183,10 @@ If width 8 misses 20 s on WebGPU, go in this order:
 - INT8 is tried for WASM only, calibrated on train cases, and shipped only if it is faster and loses at most 0.005 val Dice.
 - **Parity:** PyTorch against ONNX Runtime on one fixed tensor in CI. Then 10 test cases, drawn by seed before M5, run in the real browser; report the Dice difference. Target: at most 0.002 per region.
 - **Cases, drawn after M5 without looking at their scores** (`random.Random(0).sample(sorted(test), 11)`): parity uses the first 10 (01404-000, 00593-000, 01242-000, 01451-000, 00630-000, 00033-000, 00413-000, 01659-000, 00751-000, 00729-000); the 11th, BraTS-GLI-00613-001, is the demo's sample case. The draw was planned before M5 but made after it; it used no results.
+- **Shipped model (owner, after M5):** the baseline student, seed 0. `cli export` writes `web/models/student_fp16.onnx` (9.4 MB) and `student_fp32.onnx` (18.9 MB) with `student.json` (channel and region order, protocol, checkpoint SHA-256). Largest logit error against PyTorch on one fixed input, ONNX Runtime CPU, relative to the largest logit: 1.3e-4 fp32, 2.0e-3 fp16 [V]. The `.onnx` files are gitignored until the owner decides how Pages gets them.
+- **Precision check on val (M6).** The pod has no ONNX Runtime, so `cli precision` runs the fp16 *proxy* in PyTorch: weights and activations cast to fp16 on the GPU, inputs and logits fp32, as in the exported file; the reference is fp32 with TF32 off. Installing ONNX Runtime would not measure the shipped path either: its CPU provider computes many fp16 nodes in fp32, and the browser's WebGPU kernels differ again. The shipped file itself is checked by the browser parity below. Ship fp16 only if both pass (`configs/export.yaml`).
+- **Browser parity (15 December 2026, [V]):** fp16 on WebGPU in headless Chrome 159 on the M3 Pro MacBook of the speed test, against PyTorch fp32 on MPS, same protocol. 1 - mean Dice between the two masks: TC 0.0004, WT 0.0002, ET 0.0001, so it passes. The largest single case is 0.0038 (TC, 00033-000). Browser Dice against the labels minus PyTorch's, mean: +0.0002, -0.0000, -0.0001. Time per case, model loaded: 8.8-17.2 s for 4-8 windows, 4.5 s for 2. `scripts/serve_web.py` serves `web/parity.html`, which writes masks for `cli parity`; neither is part of the Pages site.
+- **The WASM fallback (fp32 file, 4 threads) misses the target** on the same cases: 1 - mean agreement TC 0.0047, WT 0.0005, ET 0.0009, almost all from one case (00033-000, TC 0.954 against 0.996 for WebGPU fp16). 9.6-18.9 s per case. The MPS reference equals a CPU reference exactly on that case, so the error is in ONNX Runtime's CPU kernels: on one fixed input, ONNX Runtime CPU in Python differs from PyTorch by 6.2e-3 at a largest logit of 49.5, at every graph optimisation level. Not investigated further; **owner decision:** accept and state it, or investigate before M7.
 
 ### Page
 
@@ -306,6 +310,8 @@ Other new or renamed files:
 | `src/brats_seg/utils/efficiency.py` | Parameter count and latency for the README |
 | `NOTICE` | Required credits |
 | `web/coi-serviceworker.js` | Must be its own same-origin file |
+| `configs/export.yaml`, `configs/parity_cases.json` | Precision and parity limits; the parity and sample cases, read by Python and by the parity page |
+| `web/parity.html`, `web/src/parity.js`, `scripts/serve_web.py` | Development only: run the parity cases in a real browser and save the masks |
 | `scripts/setup_env.sh` to `setup_pod.sh`; `train_teacher.sh` to `train_baseline.sh` | Match the agreed script names; no teacher is trained |
 
 **Tests**, synthetic data only: mapping failures, channel order, label conversion, patient-disjoint splits, every row of the empty-region table, KL equals zero for identical logits, baseline equals KD with α = 0, model shapes, resume, ONNX parity.
