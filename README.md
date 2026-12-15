@@ -6,7 +6,7 @@ A 4.7 M-parameter 3D network segments glioma from four MRI scans **inside your w
 
 > Research demo only, not for clinical use.
 
-[![The demo page: a masthead of MRI slices from a sample case, coloured blocks for the three tumour regions, and the title Brain tumour segmentation](docs/assets/demo.jpg)](https://mazharulnibir1.github.io/brats-seg/)
+[![The demo page: the title, six sample cases with their Dice scores, the Segment button, and axial, coronal and sagittal MRI slices on a black band](docs/assets/demo.jpg)](https://mazharulnibir1.github.io/brats-seg/)
 
 ## Results at a glance
 
