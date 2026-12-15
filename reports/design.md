@@ -102,7 +102,7 @@ The teacher is frozen, in eval mode under bf16, and sees the same augmented crop
 - AdamW, learning rate 1e-3, weight decay 1e-5, 500-step warm-up then cosine, gradient clipping at 1.0, bf16.
 - The teacher's own augmentation: three flips (p = 0.5), intensity scale and shift of 0.1. Run on the GPU.
 - One seed (0) per arm for now. The seed is a config value and results are stored per seed, so more can be added without code changes. For each seed, both arms share initial weights, crop order and augmentation, derived from (seed, step) so resuming does not change them.
-- Validation every 2,000 steps. Keep the last and the best (val mean Dice) checkpoints.
+- Validation every 2,250 steps, so the 10th and last falls on the final step. Keep the last and the best checkpoints; best uses the val mean Dice under the empty-region rule of section 3.
 
 **Expected limit:** the teacher was trained on these same cases, so its outputs there may be close to the labels and add little. A null result is reportable.
 
@@ -254,6 +254,18 @@ Assumes 8-15 TFLOP/s sustained and 4-8 uncached cases loaded per second [E]. The
 | KD run | 90,000 x (1.48 teacher + 0.23-0.89 student) = 154-213 PFLOP | 2.9-7.4 h |
 | Validation per run | 11 passes x 100 cases | 0.3-0.5 h |
 | **Both runs** | baseline + KD + validation | **5-12 h** |
+
+**M4a pilot (15 December 2026), NVIDIA A100 80GB, batch 4, 500 steps** [V]. The pod's GPU changed from the L40S used for M1b, so these times hold for the A100 only.
+
+| Arm | Steps/s | Waiting for data | Peak RAM | Peak GPU reserved | Projected full run |
+|---|---|---|---|---|---|
+| Baseline | 1.80 | 4% | 16.3 GiB | 10.9 GB | 3.7 h |
+| Distill | 1.24 | 2% | 16.3 GiB | 32.0 GB | 5.2 h |
+
+- The GPU is the limit, not loading. Batch 4 fits, so the batch-2 fallback is not needed.
+- Cache fill takes 3 minutes and each validation 40 s. Checkpoints are 113 MB per run.
+- The distillation term was 1.5x the segmentation loss over the first 50 steps and 0.6x over the last 50: neither negligible nor dominant, so T and alpha stay as fixed.
+- Split: 862 train, 94 val, 251 test, 44 dropped, no patient in two groups (`configs/splits.json`).
 
 Runs resume automatically from the last checkpoint, saved every 500 steps, because the pod may stop idle sessions. GPU memory at batch 4 is unknown until the pilot; use batch 2 and 45,000 steps in *both* arms if it does not fit.
 
