@@ -219,6 +219,13 @@ If width 8 misses 20 s on WebGPU, go in this order:
 - **Look:** direction "The printed annual" (design-taste-frontend, seed 260350698). Imbue and Albert Sans are self-hosted (SIL OFL), and the colour tiles reuse the region colours (WT #f6e016, TC #ff6a3d, ET #2fb4f0). It passes the skill's lint and inspector at 1440, 768 and 390 px.
 - **Masks unchanged:** 01659-000, 00593-000, 01242-000 and 00033-000 match the M6 WebGPU parity masks byte for byte. An upload of 00729-000 gives 13,850 voxels, and 00613-001 still gives 39,714. A build served without COOP/COEP gave the same masks.
 
+**Locked design: "Atlas plate" (owner choice, 15 December 2026)** [V: headless Chrome, the M3 Pro MacBook]:
+
+- Three trial pages were built (demo1 "device label", demo2 "journal figure", demo3 "atlas plate"). The owner locked demo3; it is now `web/index.html` with one sheet, `web/page.css`. demo1, demo2, the earlier "printed annual" page (its sheet, `page.js` and masthead mosaic) and the Imbue font are removed.
+- **Atlas plate:** millimetre rulers along the slice views, drawn from NiiVue's tile geometry and scanner coordinates in the margin around the canvas so they never sit on the image (`src/plate.js`); each view labelled with its cut in mm; the crosshair in mm and the predicted region volumes in a small table (`src/readout.js`). The three slices are always drawn at one scale.
+- **Owner's changes:** the slice views and the 3D view sit on full-width black bands with light rulers and text; body text 17 px, labels 14 px, tables 15 px; a light nude ground (#f1e8de) with surface, hairlines and secondary ink derived from it, all text at 4.5:1 or more; the tumour colours mark tumour data only. Each tour step spotlights its target: the page is dimmed behind a scrim that blocks clicks, the target stays clickable through a cut-out, the card sits beside it (or, for a target taller than the screen, at the foot with the spotlight above it) and follows scrolls and resizes; with reduced motion the page jumps instead of scrolling.
+- **Checked:** 00613-001 gives 39,714 voxels; 01659-000 (151,458) and 00033-000 (165,866) match their M6 parity masks' voxel counts. Scan switch, region toggles, expert labels, Grad-CAM, occlusion, rulers, the mm crosshair and all six tour steps work at 1440 and 390 px, and a Pages build served without COOP/COEP headers loads through `coi-serviceworker`.
+
 ## 5. Explanations
 
 | Part | When | Shows |
