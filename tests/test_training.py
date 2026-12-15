@@ -155,8 +155,12 @@ def kill_in_validation(which: int) -> tuple[str, Callable[..., Any]]:
 
 @pytest.mark.parametrize(
     "kill",
-    [*(lambda s=s: kill_at_step(s) for s in range(STEPS)), lambda: kill_in_validation(1)],
-    ids=[*(f"step {s}" for s in range(STEPS)), "validation"],
+    [
+        *(lambda s=s: kill_at_step(s) for s in range(STEPS)),
+        lambda: kill_in_validation(1),
+        lambda: kill_in_validation(2),  # the final validation, after the last step
+    ],
+    ids=[*(f"step {s}" for s in range(STEPS)), "validation", "final validation"],
 )
 def test_resumed_run_matches_uninterrupted(
     runs: Runs, kill: Callable[[], tuple[str, Any]], monkeypatch: pytest.MonkeyPatch

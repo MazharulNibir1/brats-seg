@@ -8,7 +8,7 @@ training:
   warmup_steps: 500
   gradient_clip: 1.0
   precision: bf16-mixed
-  validate_every: 2000
+  validate_every: 2250  # 10 validations, the last on the final step
   checkpoint_every: 500
   log_every: 50
 augmentation:  # as the teacher was trained

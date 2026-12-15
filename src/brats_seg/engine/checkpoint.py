@@ -37,7 +37,8 @@ class Checkpoints(Callback):
     def on_train_batch_end(self, trainer: Trainer, *_: Any) -> None:
         step = trainer.global_step
         validates_next = step % int(trainer.val_check_interval) == 0
-        if step == trainer.max_steps or (step % self._every == 0 and not validates_next):
+        # Before a validation, wait for it: a run stopped during the final one must repeat it.
+        if (step == trainer.max_steps or step % self._every == 0) and not validates_next:
             self._save(trainer, LAST)
 
     def on_validation_end(self, trainer: Trainer, pl_module: LightningModule) -> None:
