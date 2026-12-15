@@ -22,6 +22,7 @@ from brats_seg.models.teacher import fetch_archive, fetch_folds, load_teacher, o
 from brats_seg.utils.jsonlog import JsonLog
 
 CASES_AHEAD = 3  # about 0.6 GB each while loading
+TEACHER_CHECK = Path("teacher_check", "results.jsonl")
 
 type Scores = dict[str, list[float | None]]
 
@@ -36,6 +37,18 @@ class ResultLog(JsonLog):
     def add(self, case: str, scores: Scores) -> None:
         self.write({"case": case, **scores})
         self.scores[case] = scores
+
+
+def open_teacher_check(
+    config: TeacherConfig, data_root: Path, out_root: Path, device: torch.device
+) -> ResultLog:
+    """The teacher check's results. Raises if they were made with other settings."""
+    return ResultLog(
+        out_root / TEACHER_CHECK,
+        asdict(config)
+        | {"data_root": str(data_root), "device": device.type, "precision": "fp32"}
+        | {name: version(name) for name in ("torch", "monai")},
+    )
 
 
 def select_cases(cases: list[Case], check: TeacherCheck) -> tuple[list[Case], list[Case]]:
@@ -128,12 +141,7 @@ def check_teacher(
     report_device(device)
     cases = list_cases(data_root, fetch_folds(files, out_root))
     test, contrast = select_cases(cases, check)
-    log = ResultLog(
-        out_root / "teacher_check" / "results.jsonl",
-        asdict(config)
-        | {"data_root": str(data_root), "device": device.type, "precision": "fp32"}
-        | {name: version(name) for name in ("torch", "monai")},
-    )
+    log = open_teacher_check(config, data_root, out_root, device)
     wanted = [*test[:limit], *contrast[:limit]]
     todo = [case for case in wanted if case.name not in log.scores]
     print(

@@ -125,6 +125,29 @@ class RunConfig:
     pilot: PilotConfig
 
 
+@dataclass(frozen=True)
+class StatisticsConfig:
+    """`alpha` also sets the bootstrap interval: 0.05 gives 95%."""
+
+    alpha: float
+    resamples: int
+    seed: int
+
+
+@dataclass(frozen=True)
+class ReportConfig:
+    """`teacher_within`: largest change in the teacher's mean Dice since the teacher check."""
+
+    teacher_within: float
+    worst_cases: int
+
+
+@dataclass(frozen=True)
+class FinalConfig:
+    statistics: StatisticsConfig
+    report: ReportConfig
+
+
 RUN_FILES = ("data.yaml", "student.yaml", "base.yaml", "distill.yaml")
 
 
@@ -163,6 +186,10 @@ def _load[Config](
 
 def load_teacher_config(path: Path) -> TeacherConfig:
     return _load(TeacherConfig, [path])
+
+
+def load_final_config(path: Path) -> FinalConfig:
+    return _load(FinalConfig, [path])
 
 
 def load_run_config(folder: Path, debug: bool = False) -> RunConfig:

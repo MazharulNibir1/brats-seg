@@ -6,6 +6,7 @@ import torch
 from monai.inferers import sliding_window_inference
 
 from brats_seg.config import Protocol
+from brats_seg.data.transforms import brain_box
 
 MIN_GPU_GIB = 16
 
@@ -42,4 +43,14 @@ def predict_logits(
     )[0]
     if not logits.isfinite().all():
         raise ValueError("the model returned NaN or infinite logits")
+    return logits
+
+
+def predict_in_brain_box(
+    model: Callable[[torch.Tensor], torch.Tensor], image: torch.Tensor, protocol: Protocol
+) -> torch.Tensor:
+    """As `predict_logits`, on the brain box only, as the browser does. Outside it: -inf."""
+    box = brain_box(image, protocol.roi)
+    logits = torch.full((3, *image.shape[1:]), -torch.inf, device=image.device)
+    logits[:, *box] = predict_logits(model, image[:, *box], protocol)
     return logits

@@ -1,0 +1,8 @@
+# The one test-set evaluation (reports/design.md, section 3). Fixed before it runs, never tuned.
+statistics:
+  alpha: 0.05  # two-sided; also gives the 95% bootstrap interval
+  resamples: 10000  # patient bootstrap
+  seed: 0
+report:
+  teacher_within: 0.001  # the teacher's mean Dice must match the teacher check this closely
+  worst_cases: 5  # per model, for failure analysis

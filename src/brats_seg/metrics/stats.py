@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy import stats
 
 
@@ -18,7 +19,7 @@ def holm(p_values: Sequence[float]) -> list[float]:
 
 
 def patient_bootstrap(
-    differences: np.ndarray, patients: Sequence[str], resamples: int, seed: int, alpha: float
+    differences: np.ndarray, patients: ArrayLike, resamples: int, seed: int, alpha: float
 ) -> tuple[float, float]:
     """Percentile interval for the mean difference over cases, resampling whole patients."""
     names, index = np.unique(np.asarray(patients), return_inverse=True)
@@ -30,8 +31,8 @@ def patient_bootstrap(
 
 
 def compare(
-    differences: Sequence[float],
-    patients: Sequence[str],
+    differences: ArrayLike,
+    patients: ArrayLike,
     resamples: int,
     seed: int,
     alpha: float,
@@ -40,17 +41,17 @@ def compare(
 
     Two-sided Wilcoxon signed-rank test; cases with no difference are left out, scipy's default.
     """
-    if len(differences) != len(patients):
+    values, owners = np.asarray(differences, float), np.asarray(patients)
+    if values.shape != owners.shape:
         raise ValueError("one patient per difference")
-    values = np.asarray(differences, float)
     if not np.isfinite(values).all():
         raise ValueError("differences must be finite")
-    low, high = patient_bootstrap(values, patients, resamples, seed, alpha)
+    low, high = patient_bootstrap(values, owners, resamples, seed, alpha)
     # scipy warns and gives p = 1 when every difference is zero.
     test = stats.wilcoxon(values) if values.any() else None
     return {
         "cases": len(values),
-        "patients": len(set(patients)),
+        "patients": len(np.unique(owners)),
         "mean_difference": float(values.mean()),
         "ci_low": low,
         "ci_high": high,
@@ -59,9 +60,7 @@ def compare(
     }
 
 
-def patient_means(
-    values: Sequence[float], patients: Sequence[str]
-) -> tuple[list[float], list[str]]:
+def patient_means(values: ArrayLike, patients: ArrayLike) -> tuple[list[float], list[str]]:
     """Average the cases of each patient."""
     names, index = np.unique(np.asarray(patients), return_inverse=True)
     means = np.bincount(index, np.asarray(values, float)) / np.bincount(index)

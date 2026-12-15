@@ -46,7 +46,8 @@ def _start(args: argparse.Namespace) -> dict[str, Any] | None:
 
 
 def _run_evaluate(args: argparse.Namespace) -> int:
-    """Return 0 if the published score was reproduced, 1 if not, 2 if the run could not start."""
+    """Return 0 if the published score was reproduced, or with --final if the evaluation is
+    complete and the teacher still matches; 1 if not; 2 if the run could not start."""
     environment = _start(args)
     if environment is None:
         return 2
@@ -55,13 +56,21 @@ def _run_evaluate(args: argparse.Namespace) -> int:
         print(f"needs {MIN_DISK_GIB} GiB disk and {MIN_MEMORY_GIB} GiB RAM", file=sys.stderr)
         return 2
     try:
-        from brats_seg.config import load_teacher_config
+        from brats_seg.config import load_final_config, load_run_config, load_teacher_config
         from brats_seg.engine.evaluation import check_teacher
+        from brats_seg.engine.final import run_final
     except ImportError as error:
         print(f"{error}. {INSTALL_HINT}", file=sys.stderr)
         return 2
     config = load_teacher_config(args.config)
-    return int(not check_teacher(config, args.data_root, args.out_root, args.limit))
+    if not args.final:
+        return int(not check_teacher(config, args.data_root, args.out_root, args.limit))
+    folder = args.config.parent
+    run_config, final = load_run_config(folder), load_final_config(folder / "final.yaml")
+    splits = folder / "splits.json"
+    return int(
+        not run_final(run_config, config, final, splits, args.data_root, args.out_root, args.limit)
+    )
 
 
 def _run_split(args: argparse.Namespace) -> int:
@@ -217,12 +226,22 @@ def main(argv: list[str] | None = None) -> int:
     inspect.add_argument("--threads", type=_positive, default=8)
     inspect.set_defaults(run=_run_inspect)
 
-    evaluate = commands.add_parser("evaluate", help="reproduce the teacher's published Dice")
+    evaluate = commands.add_parser(
+        "evaluate", help="reproduce the teacher's published Dice, or with --final test everything"
+    )
     _add_root(evaluate, "--data-root", "DATA_ROOT", "folder holding the workbook and the cases")
     _add_root(evaluate, "--out-root", "OUT_ROOT", "folder for the teacher files and the results")
     evaluate.add_argument("--config", type=Path, default=Path("configs/teacher.yaml"))
     evaluate.add_argument(
-        "--limit", type=_positive, help="quick run: only the first N test and N contrast cases"
+        "--limit",
+        type=_positive,
+        help="quick run: only the first N test and N contrast cases (with --final: N test cases)",
+    )
+    evaluate.add_argument(
+        "--final",
+        action="store_true",
+        help="the one test-set evaluation of the teacher and every finished student; reads the "
+        "other configs beside --config",
     )
     evaluate.set_defaults(run=_run_evaluate)
 
