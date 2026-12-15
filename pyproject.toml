@@ -14,5 +14,5 @@ where = ["src"]
 line-length = 100
 
 [[tool.mypy.overrides]]
-module = ["openpyxl.*", "monai.*", "onnxruntime.*", "yaml.*"]
+module = ["openpyxl.*", "monai.*", "onnxruntime.*", "scipy.*", "yaml.*"]
 ignore_missing_imports = true
