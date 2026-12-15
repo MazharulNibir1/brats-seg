@@ -1,5 +1,6 @@
 """Patient-disjoint train, val and test cases, and the public file that records them."""
 
+import hashlib
 import json
 import random
 from dataclasses import asdict, dataclass
@@ -60,12 +61,24 @@ def read_split(path: Path) -> Split:
     return Split(**json.loads(path.read_text()))
 
 
+def checked_split(cases: list[Case], config: SplitConfig, path: Path) -> Split:
+    """The split file. Raises unless it still matches the data."""
+    split = read_split(path)
+    if split != make_split(cases, config):
+        raise ValueError(f"{path} does not match the data and configs/data.yaml")
+    return split
+
+
+def cases_digest(groups: dict[str, list[str]]) -> str:
+    """Identifies the case names of each group, in their order."""
+    names = json.dumps({group: groups[group] for group in sorted(groups)})
+    return hashlib.sha256(names.encode()).hexdigest()
+
+
 def development_cases(
     cases: list[Case], config: SplitConfig, path: Path
 ) -> tuple[list[Case], list[Case]]:
     """Train and val cases only. Raises unless the split file still matches the data."""
-    split = read_split(path)
-    if split != make_split(cases, config):
-        raise ValueError(f"{path} does not match the data and configs/data.yaml")
+    split = checked_split(cases, config, path)
     by_name = {case.name: case for case in cases}
     return [by_name[name] for name in split.train], [by_name[name] for name in split.val]

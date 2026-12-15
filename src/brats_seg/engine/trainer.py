@@ -1,7 +1,5 @@
 """Train one student. The two arms differ only in whether there is a teacher."""
 
-import hashlib
-import json
 import math
 import shutil
 import time
@@ -22,6 +20,7 @@ from brats_seg.config import RunConfig, TeacherFiles, TrainingConfig
 from brats_seg.data.dataset import Case
 from brats_seg.data.inspection import REGIONS
 from brats_seg.data.loader import CachedCases, TrainBatches, ValidationCases, plan_memory
+from brats_seg.data.splits import cases_digest
 from brats_seg.data.transforms import Sample, load_cropped, random_gpu, region_masks
 from brats_seg.engine.checkpoint import BEST, LAST, VAL_DICE, Checkpoints, find_resume_point
 from brats_seg.engine.inference import pick_device, predict_logits, report_device
@@ -38,6 +37,7 @@ from brats_seg.losses.segmentation import segmentation_loss
 from brats_seg.metrics.brats import average_dice, region_dice, strict_dice
 from brats_seg.models.registry import build_teacher
 from brats_seg.models.student import build_student
+from brats_seg.utils.efficiency import count_parameters
 from brats_seg.utils.jsonlog import JsonLog, lock
 
 type Network = Callable[[torch.Tensor], torch.Tensor]
@@ -127,11 +127,12 @@ def run_settings(
     device: torch.device,
 ) -> dict[str, Any]:
     """Everything that shapes the result. A run only resumes if all of it is unchanged."""
-    names = json.dumps({group: [case.name for case in cases[group]] for group in sorted(cases)})
     return {
         "mode": mode,
         "arm": arm,
-        "cases_sha256": hashlib.sha256(names.encode()).hexdigest(),
+        "cases_sha256": cases_digest(
+            {group: [case.name for case in cases[group]] for group in cases}
+        ),
         "student": asdict(config.student),
         "training": asdict(config.training),
         "augmentation": asdict(config.augmentation),
@@ -181,7 +182,7 @@ def run_training(
 
             torch.manual_seed(config.training.seed)
             student = build_student(config.student.width)
-            parameters = sum(p.numel() for p in student.parameters())
+            parameters = count_parameters(student)
             # Weights and two AdamW moments, for the last and best files and one being written.
             print(f"disk estimate: up to {3 * 3 * 4 * parameters / 2**30:.2f} GiB of checkpoints")
             teacher = None

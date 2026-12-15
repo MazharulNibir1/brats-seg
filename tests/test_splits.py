@@ -1,4 +1,5 @@
 import dataclasses
+import hashlib
 import json
 import random
 import shutil
@@ -11,7 +12,13 @@ from conftest import CASES, Dataset
 from brats_seg import cli
 from brats_seg.config import SplitConfig, load_run_config
 from brats_seg.data.dataset import Case, list_cases
-from brats_seg.data.splits import development_cases, make_split, read_split, write_split
+from brats_seg.data.splits import (
+    cases_digest,
+    development_cases,
+    make_split,
+    read_split,
+    write_split,
+)
 
 CONFIG = SplitConfig(0, 0.34, 0, 2, 1, 2)
 TEST = [name for name, _, fold in CASES if fold == 0]
@@ -100,3 +107,9 @@ def test_run_config_rejects_bad_values(tmp_path: Path) -> None:
     (configs / "base.yaml").write_text(base + "split: {}\n")
     with pytest.raises(ValueError, match="repeats"):
         load_run_config(configs)
+
+
+def test_cases_digest_is_the_one_stored_in_existing_checkpoints() -> None:
+    groups = {"val": ["c"], "train": ["b", "a"]}
+    names = json.dumps({"train": ["b", "a"], "val": ["c"]})
+    assert cases_digest(groups) == hashlib.sha256(names.encode()).hexdigest()
