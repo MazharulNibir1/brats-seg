@@ -182,6 +182,7 @@ If width 8 misses 20 s on WebGPU, go in this order:
 - Ship fp16, with inputs and outputs left as fp32. Ship fp32 for devices without `shader-f16`. Both stay under 20 MB at every width (fp32 at width 16 is 18.8 MB). The ORT runtime adds about 7.1 MB compressed [V: measured].
 - INT8 is tried for WASM only, calibrated on train cases, and shipped only if it is faster and loses at most 0.005 val Dice.
 - **Parity:** PyTorch against ONNX Runtime on one fixed tensor in CI. Then 10 test cases, drawn by seed before M5, run in the real browser; report the Dice difference. Target: at most 0.002 per region.
+- **Cases, drawn after M5 without looking at their scores** (`random.Random(0).sample(sorted(test), 11)`): parity uses the first 10 (01404-000, 00593-000, 01242-000, 01451-000, 00630-000, 00033-000, 00413-000, 01659-000, 00751-000, 00729-000); the 11th, BraTS-GLI-00613-001, is the demo's sample case. The draw was planned before M5 but made after it; it used no results.
 
 ### Page
 
@@ -189,6 +190,7 @@ If width 8 misses 20 s on WebGPU, go in this order:
 2. Normalise non-zero voxels per channel over the whole volume, then crop to the brain box, at least 128 per axis.
 3. Tile at 128³ with overlap 0.5. A box up to 192 per axis needs at most 2x2x2 = 8 windows; the uncropped volume needs 3x3x2 = 18.
 4. Average the logits, apply sigmoid and threshold, then show an overlay in NiiVue 0.69.0 (BSD-2-Clause): slices and 3D. Show measured time and backend.
+5. **3D view (owner request):** a volume render of the brain with the three regions in distinct colours (WT, TC, ET), rotated by dragging and zoomed by scroll or pinch, beside the three slice views. A control switches between slices, 3D and both, and each region can be hidden. NiiVue provides the render, rotation and zoom; no extra library.
 
 - **Parity trap:** NIfTI stores the first axis fastest and PyTorch the last. Apply the header scaling, and read voxels before any viewer reorientation.
 - Inference runs in a Web Worker.
