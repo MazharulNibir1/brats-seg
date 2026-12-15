@@ -1,0 +1,5 @@
+*
+!src
+!configs
+!requirements-pod.txt
+**/__pycache__
