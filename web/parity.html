@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- Development only: run the parity cases in this browser (reports/design.md, section 4).
+     Serve the repository with scripts/serve_web.py, then open /web/parity.html. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Parity</title></head>
+<body>
+<h1>Browser parity</h1>
+<p>Query: <code>?precision=fp16|fp32&amp;backend=webgpu|wasm</code>. Writes masks and
+<code>report.json</code> to <code>data/parity/browser/&lt;precision&gt;_&lt;backend&gt;/</code>.</p>
+<pre id="log"></pre>
+<script type="module" src="src/parity.js"></script>
+</body>
+</html>

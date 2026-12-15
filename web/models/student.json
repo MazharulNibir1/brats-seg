@@ -1,0 +1,37 @@
+{
+ "checkpoint_sha256": "69e1e2d25ccdce14d1aa329cf0173422a08b7fce6d54cb2d7d61779d537e94fd",
+ "input_shape": [
+  1,
+  4,
+  128,
+  128,
+  128
+ ],
+ "channels": [
+  "t2f",
+  "t1c",
+  "t1n",
+  "t2w"
+ ],
+ "regions": [
+  "TC",
+  "WT",
+  "ET"
+ ],
+ "roi": 128,
+ "overlap": 0.5,
+ "blending": "constant",
+ "threshold": 0.5,
+ "models": {
+  "fp32": {
+   "file": "student_fp32.onnx",
+   "sha256": "e47a73712a871ff0fbe9bfe8f1bff513366a7625a67fb6978be12f34c640ac33",
+   "relative_error": 0.0001259249256690964
+  },
+  "fp16": {
+   "file": "student_fp16.onnx",
+   "sha256": "fa8491c1ab04817555b5b1258902622dbf84be94d29554b9e50fab99e3e00af3",
+   "relative_error": 0.0019816039130091667
+  }
+ }
+}
