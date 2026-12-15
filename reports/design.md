@@ -9,7 +9,7 @@ Distil MONAI's 62 M-parameter SwinUNETR into a small 3D CNN, test it without lea
 - Student: MONAI `SegResNet` with instance norm and trilinear upsampling. Width 16 (4.70 M parameters), fixed by a browser speed test **before** any training ([results](../docs/browser_speed.md)).
 - Distillation: one added term, a temperature-scaled binary KL on sigmoid outputs. Everything else is identical in both arms.
 - Runtime: `onnxruntime-web` 1.31.1 through the `onnxruntime-web/webgpu` import, with WASM as fallback. It supports Conv3D and ConvTranspose3D, but Conv3D is slow. Speed is the main risk.
-- Explanations: precomputed for the sample case; modality occlusion runs live.
+- Explanations: Grad-CAM precomputed for the six sample cases; modality occlusion runs live.
 
 ## 1. Milestones
 
@@ -209,6 +209,16 @@ If width 8 misses 20 s on WebGPU, go in this order:
 - **Delivery:** the sample's five files and the Grad-CAM maps are raw or derived volumes (18 MB), so they are a release asset (`demo-sample-v1`, `demo-sample.tar.gz`) that `pages.yml` fetches and checks against a pinned SHA-256. Only `web/samples/explain/explain.json` is committed. The site holds only what `index.html` loads; `parity.html` is left out. A build of the site served without COOP/COEP headers became cross-origin isolated through `coi-serviceworker` and gave the same mask.
 - **Licence text** on the page is copied from the Synapse terms (read through Synapse's public wiki API on 15 December 2026): the attribution sentence, the BraTS-GLI citations 1-5 and the MedPerf citation required for any BraTS dataset. NiiVue's BSD-2-Clause notice ships as `THIRD_PARTY_NOTICES.txt`.
 
+**Six samples and the page redesign (owner request, 15 December 2026)** [V: headless Chrome, the M3 Pro MacBook]:
+
+- **Samples**, listed in `web/samples/samples.json` (case, opening scan, title, whole-tumour volume, baseline Dice): 01659-000 large, opens on T2; 00593-000 on FLAIR; 01242-000 on T1; 00613-001, the M7 sample, on T1 with contrast; 00729-000, the smallest tumour (BraTS has no healthy brains); 00033-000, the hard case (TC Dice 0.30). All are from the 11 drawn test cases above. The expert labels can be shown for each.
+- **Pictures:** `scripts/render_slices.py` cuts axial, coronal and sagittal WebP slices of each scan through the expert whole-tumour centre, cropped to the brain and windowed at the 0.5-99.5 percentiles. They are derived from the data, so they ship in the release, not the repo.
+- **Explanations:** `cli explain` writes to `web/samples/explain/<case>/`; only `explain.json` is committed. A map that is zero everywhere (00033-000, ET) has no rank correlation and is written as `null`, and the page says so. Grad-CAM correlations on MPS vary between runs by up to 0.12 but stayed under 0.5 for every case.
+- **Delivery:** release `demo-samples-v2`, asset `demo-samples.tar.gz` (81 MB: six cases, Grad-CAM maps, slice pictures), pinned by SHA-256 in `pages.yml`.
+- **Viewer:** three slice planes in a row, with a separate 3D block (rotate, zoom, reset, per-region show and hide, a slow spin that stops on touch). The background scan can be chosen, and the crosshair starts at the predicted tumour's centre. Stage times come from the worker's progress messages and are measured, not estimated. A six-card tour is offered on first visit and can be reopened from the header.
+- **Look:** direction "The printed annual" (design-taste-frontend, seed 260350698). Imbue and Albert Sans are self-hosted (SIL OFL), and the colour tiles reuse the region colours (WT #f6e016, TC #ff6a3d, ET #2fb4f0). It passes the skill's lint and inspector at 1440, 768 and 390 px.
+- **Masks unchanged:** 01659-000, 00593-000, 01242-000 and 00033-000 match the M6 WebGPU parity masks byte for byte. An upload of 00729-000 gives 13,850 voxels, and 00613-001 still gives 39,714. A build served without COOP/COEP gave the same masks.
+
 ## 5. Explanations
 
 | Part | When | Shows |
@@ -234,7 +244,7 @@ If width 8 misses 20 s on WebGPU, go in this order:
 - Limits fixed in `configs/explain.yaml` before the first run: a map fails the sanity check at a Spearman correlation of 0.5 or more on absolute values. **Grad-CAM passes; integrated gradients fail**: their maps barely change with random weights, so they mostly reflect the input. The gaps show 32 steps are too few for this network. **Owner decision (15 December 2026):** the page shows Grad-CAM and live occlusion only; integrated gradients are left off the page and out of the release, and their failed check stays recorded here and in the README. Nothing was retuned.
 - Grad-CAM maps are written as uint8 NIfTI on the case's grid, scaled to their maximum. Integrated gradients are computed for the sanity check only; no maps are written.
 
-**Limits to print beside the maps:** they describe the model, not the disease; zeroing a scan creates an unrealistic input; the four scans are correlated, so credit can shift between them; Grad-CAM is coarse; one sample case proves nothing general; no clinician has reviewed them.
+**Limits to print beside the maps:** they describe the model, not the disease; zeroing a scan creates an unrealistic input; the four scans are correlated, so credit can shift between them; Grad-CAM is coarse; six sample cases prove nothing general; no clinician has reviewed them.
 
 ## 6. Licences
 
