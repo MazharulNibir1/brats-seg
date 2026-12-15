@@ -1,0 +1,119 @@
+/* demo3, "Atlas plate": the page reads like a plate from a brain atlas. A light ground, ink in a
+   deep neutral, millimetre rulers along the slice views drawn from the scan's own coordinates
+   (src/plate.js), the crosshair in mm and the region volumes in a small coordinate table. */
+
+:root {
+  --ground: #fafaf8;
+  --surface: #efefec;
+  --ink: #24272b;
+  --muted: #5a5f66;
+  --rule: #d6d6d1;
+  --action: #24272b;
+  --action-hover: #474c53;
+}
+
+a { color: var(--ink); }
+
+/* ---------- top bar ---------- */
+.topbar { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.4rem 1.25rem; padding: 0.8rem var(--m); border-bottom: 1px solid var(--ink); }
+.brand { display: flex; align-items: baseline; gap: 0.6rem; }
+.name { font-weight: 700; text-decoration: none; letter-spacing: 0.01em; }
+.byline { color: var(--muted); font-size: var(--small); text-decoration: none; }
+.byline:hover { text-decoration: underline; }
+.topbar nav { margin-left: auto; }
+.topbar nav ul { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.topbar nav a { text-decoration: none; }
+.topbar nav a:hover { text-decoration: underline; }
+
+/* ---------- the plate ---------- */
+.workspace { padding: 1rem var(--m) 2.5rem; display: grid; gap: 0.9rem; }
+.intro { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.25rem; }
+h1 { font-size: 1.375rem; font-weight: 600; letter-spacing: -0.005em; line-height: 1.25; }
+.intro p { color: var(--muted); max-width: 75ch; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.75rem; }
+.toolbar fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; }
+legend { font-weight: 600; font-size: var(--small); }
+.toolbar legend { float: left; margin-right: 0.25rem; }
+.map { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: var(--small); }
+.map select { font-weight: 400; font-size: var(--body); }
+
+/* the frame around the canvas holds the rulers, so they never sit on the image */
+.plate { position: relative; padding: 0.25rem 3rem 2rem; }
+.plate .slices { max-width: 1100px; margin: 0 auto; }
+.rulers { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; font: 400 11px/1 var(--font); font-variant-numeric: tabular-nums; }
+.rulers line { stroke: var(--ink); stroke-width: 1; shape-rendering: crispEdges; }
+.rulers text { fill: var(--muted); }
+.rulers .plane { fill: var(--on-scan); font-size: 12px; }
+body.has-result .plane-names { display: none; } /* the rulers' atlas labels replace them */
+
+.coordinates { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem 2rem; align-items: start; }
+.coords :is(th, td) { padding: 0.3rem 1.25rem 0.3rem 0; text-align: left; white-space: nowrap; }
+.coords th { font-size: var(--small); color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--ink); }
+.coords th .swatch { vertical-align: -1px; }
+.coords td { font-weight: 600; border-bottom: 1px solid var(--rule); }
+.viewer-note { font-size: var(--small); color: var(--muted); max-width: 90ch; }
+
+/* the six cases as an index strip under the plate */
+#choose legend { margin-bottom: 0.4rem; }
+#samples { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; }
+#samples label { grid-template-columns: auto 1fr; grid-template-rows: none; grid-template-areas: "img img" "radio title" "facts facts"; align-items: center; row-gap: 0.3rem; padding: 0.4rem; border: 1px solid var(--rule); height: 100%; }
+#samples img { grid-row: auto; grid-area: img; width: 100%; height: 48px; }
+#samples input { grid-row: auto; grid-area: radio; }
+.sample-title { grid-area: title; }
+.sample-facts { grid-area: facts; align-self: start; }
+#samples label:has(input:checked) { border-color: var(--ink); background: var(--ground); box-shadow: inset 0 0 0 1px var(--ink); }
+.run-line { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.75rem 2rem; }
+#run-row { display: flex; align-items: start; gap: 1rem; }
+#run-row .muted { font-size: var(--small); }
+.upload { max-width: 60ch; }
+.upload summary { font-weight: 600; padding: 0.4rem 0; }
+.upload[open] { display: grid; gap: 0.6rem; justify-items: start; }
+.upload p { font-size: var(--small); }
+.case-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; font-size: var(--small); color: var(--muted); }
+
+/* ---------- sections below ---------- */
+.block { border-top: 1px solid var(--ink); padding: 2.25rem var(--m); }
+.block h2 { font-size: 1.1875rem; font-weight: 600; margin-bottom: 1rem; }
+.block h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.4rem; }
+.columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+.columns.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.columns > div { display: grid; gap: 0.75rem; align-content: start; justify-items: start; }
+.bullets { list-style: disc; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+.source { font-size: var(--small); color: var(--muted); }
+.render { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+.render-side { display: grid; gap: 1rem; justify-items: start; max-width: 40ch; }
+.render-side fieldset { display: grid; gap: 0.4rem; }
+.render-side legend { margin-bottom: 0.4rem; }
+.stages { border-top: 1px solid var(--ink); margin-bottom: 0.5rem; }
+.spec-table { width: 100%; margin-bottom: 0.4rem; }
+.spec-table caption { text-align: left; font-weight: 600; padding-bottom: 0.4rem; }
+.spec-table :is(th, td) { padding: 0.4rem 1rem 0.4rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.spec-table thead th { font-size: var(--small); color: var(--muted); font-weight: 500; border-bottom-color: var(--ink); }
+.spec-table tbody th { font-weight: 500; }
+.spec-table .num { text-align: right; padding-right: 0; }
+.spec-table + .source { margin-bottom: 1.75rem; }
+#limits { margin-top: 1.75rem; }
+.links { display: grid; gap: 0.4rem; align-content: start; }
+
+/* ---------- footer ---------- */
+.footer { border-top: 1px solid var(--ink); padding: 2rem var(--m) 1.5rem; font-size: var(--small); color: var(--muted); }
+.footer-columns { display: grid; grid-template-columns: 1fr 1.4fr 2fr; gap: 2rem; }
+.footer-columns > div { display: grid; gap: 0.4rem; align-content: start; }
+.footer .first { color: var(--ink); font-weight: 600; }
+.legal { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--ink); }
+
+/* ---------- narrower screens ---------- */
+@media (max-width: 64rem) {
+  #samples { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .coordinates, .case-notes, .columns, .columns.two, .render, .footer-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 47.99rem) {
+  .topbar { gap: 0.4rem 0.75rem; }
+  .topbar nav { margin-left: 0; width: 100%; }
+  .topbar nav ul { gap: 1rem; font-size: var(--small); }
+  h1 { font-size: 1.25rem; }
+  .plate { padding: 1.5rem 0.25rem 1.75rem 2.5rem; }
+  .coordinates { overflow-x: auto; }
+  #samples { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  #run-row { flex-direction: column; align-items: stretch; width: 100%; }
+}

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>demo3 · Atlas plate · Brain tumour segmentation in your browser</title>
+<meta name="description" content="A 4.7 M-parameter network segments a brain tumour's three regions in four MRI scans, inside this browser tab. Research demo, not for clinical use.">
+<meta name="theme-color" content="#ffffff">
+<!-- Adds the headers WebAssembly threads need on GitHub Pages; absent (and not needed) under
+     scripts/serve_web.py. -->
+<script src="coi-serviceworker.js"></script>
+<link rel="stylesheet" href="demo-base.css">
+<link rel="stylesheet" href="demo3.css">
+</head>
+<body class="one-scale">
+<header class="topbar" id="top">
+  <div class="brand">
+    <a class="name" href="#top">brats-seg</a>
+    <a class="byline" href="https://personalportfoliowebsite-iota.vercel.app/">by Md. Mazharul Islam Nibir</a>
+  </div>
+  <span class="variant-tag">demo3 · Atlas plate</span>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="#tour" data-tour-open>Tour</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="https://github.com/MazharulNibir1/brats-seg">Code</a></li>
+      <li><a href="#creator">Creator</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+<section class="workspace" aria-labelledby="title">
+  <div class="intro">
+    <h1 id="title">Brain tumour segmentation in your browser</h1>
+    <p>Four MRI scans in, the tumour's three regions out. A 4.7 M-parameter network does it inside this browser tab, and nothing you load leaves your device. <span id="tour-offer">New here? <a href="#tour" data-tour-open>Take the tour</a>, six short cards.</span></p>
+  </div>
+
+  <div id="choose">
+    <fieldset>
+      <legend>Six sample cases</legend>
+      <ul id="samples"></ul>
+    </fieldset>
+  </div>
+  <div class="run-line">
+    <div id="run-row">
+      <button class="button run" id="run" data-busy>Segment this case</button>
+      <div>
+        <p id="status" role="status" aria-live="polite">Loading the model...</p>
+        <progress id="progress" hidden></progress>
+        <p class="muted">Model: running on <span id="backend">loading...</span>.
+          <span id="wasm-note" hidden>WebGPU is not available here, so the model runs on the CPU, which is slower and agrees slightly less closely with PyTorch on the tumour core.</span></p>
+      </div>
+    </div>
+    <details class="upload">
+      <summary>Or your own four scans</summary>
+      <p>T2-FLAIR, T1 with contrast, T1 and T2 of one patient, as <code>.nii</code> or <code>.nii.gz</code>, <strong>skull-stripped and co-registered</strong> on the BraTS grid of 240 x 240 x 155 voxels of 1 mm. Other scans are refused: the model was not trained for them.</p>
+      <label class="file">Choose four files <input type="file" id="files" multiple accept=".nii,.gz" data-busy></label>
+      <div id="choose-files" hidden>
+        <p id="choose-note"></p>
+        <div id="choices"></div>
+        <button class="button" id="segment-files" data-busy>Segment these files</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="toolbar">
+    <fieldset class="scans">
+      <legend>Scan</legend>
+      <label><input type="radio" name="scan" value="t2f" data-case> FLAIR</label>
+      <label><input type="radio" name="scan" value="t1n" data-case> T1</label>
+      <label><input type="radio" name="scan" value="t1c" data-case checked> T1 with contrast</label>
+      <label><input type="radio" name="scan" value="t2w" data-case> T2</label>
+    </fieldset>
+    <fieldset class="regions">
+      <legend>Regions</legend>
+      <label><input type="checkbox" id="show-WT" checked><span class="swatch wt"></span>Whole tumour</label>
+      <label><input type="checkbox" id="show-TC" checked><span class="swatch tc"></span>Tumour core</label>
+      <label><input type="checkbox" id="show-ET" checked><span class="swatch et"></span>Enhancing tumour</label>
+    </fieldset>
+    <label class="toggle" id="truth-control" hidden><input type="checkbox" id="truth" data-case>Expert labels instead of the prediction</label>
+    <label class="map">Explanation map <select id="map" data-case><option value="">None</option></select></label>
+  </div>
+
+  <div class="plate">
+    <div class="slices" id="slices">
+      <canvas id="canvas-slices"></canvas>
+      <div class="posters" id="posters"><div class="posters-row">
+        <img alt="Axial slice of the chosen case" width="284" height="342"><img alt="Coronal slice of the chosen case" width="284" height="294"><img alt="Sagittal slice of the chosen case" width="342" height="294">
+      </div></div>
+      <ul class="plane-names" aria-hidden="true"><li>Axial</li><li>Coronal</li><li>Sagittal</li></ul>
+    </div>
+    <svg class="rulers" id="rulers" aria-hidden="true"></svg>
+  </div>
+
+  <div class="coordinates">
+    <table class="coords">
+      <thead><tr><th scope="col">Crosshair</th><th scope="col">Case</th><th scope="col"><span class="swatch wt"></span> Whole tumour</th><th scope="col"><span class="swatch tc"></span> Tumour core</th><th scope="col"><span class="swatch et"></span> Enhancing tumour</th></tr></thead>
+      <tbody><tr><td id="crosshair">–</td><td class="data" data-readout="case">–</td><td data-readout="WT">–</td><td data-readout="TC">–</td><td data-readout="ET">–</td></tr></tbody>
+    </table>
+    <p class="viewer-note">Axial, coronal and sagittal slices through the centre of the predicted tumour, at one scale. Click a slice to move the other two there. Rulers in mm of scanner coordinates, a tick every 10 mm; volumes are the prediction's. The regions are nested, enhancing tumour inside tumour core inside whole tumour, so each colour marks the part outside the next one in. Some scans were recorded in thick slices and later resampled to 1 mm, so they look blocky when cut the other way: that is the data, not the viewer.</p>
+  </div>
+
+  <div class="case-notes">
+    <p>Chosen by hand from 11 test cases drawn at random, to show each scan, a small tumour and a failure. BraTS has no healthy brains: every case has a tumour. Dice is the overlap with the expert labels on this case, from 0 to 1.</p>
+    <p>The cases are from the BraTS 2023 adult glioma data, licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> for non-commercial use, and shown unchanged except for display. "Data used in this publication were obtained as part of the Brain Tumor Segmentation (BraTS) Challenge project through Synapse ID: <a href="https://www.synapse.org/brats2023">syn51156910</a>." The citations are at the <a href="#citations">foot of the page</a>.</p>
+  </div>
+</section>
+
+<section class="block" id="render" aria-labelledby="render-title">
+  <h2 id="render-title">3D view</h2>
+  <div class="render">
+    <div class="render-canvas">
+      <canvas id="canvas-3d"></canvas>
+      <p class="render-empty" id="render-empty">The brain appears here in 3D once a case is segmented.</p>
+    </div>
+    <div class="render-side">
+      <p>The whole brain as a volume, with the regions inside. It turns slowly until you touch it: drag to turn it yourself, scroll or pinch to zoom.</p>
+      <fieldset class="regions">
+        <legend>Regions in 3D</legend>
+        <label><input type="checkbox" id="show3d-WT" checked><span class="swatch wt"></span>Whole tumour</label>
+        <label><input type="checkbox" id="show3d-TC" checked><span class="swatch tc"></span>Tumour core</label>
+        <label><input type="checkbox" id="show3d-ET" checked><span class="swatch et"></span>Enhancing tumour</label>
+      </fieldset>
+      <button class="button quiet" id="reset-3d" data-case>Reset view</button>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="explain" aria-labelledby="explain-title">
+  <h2 id="explain-title">Why it drew that</h2>
+  <div class="columns">
+    <div>
+      <h3>Blank one scan at a time</h3>
+      <p>On any case, yours included. On one 128³ window centred on the predicted tumour, each scan in turn is set to zero, its brain average, and the drop in the mean probability of each predicted region is measured: five passes of the network.</p>
+      <button class="button" id="occlude" data-case>Run modality occlusion</button>
+      <div id="occlusion-result"></div>
+    </div>
+    <div>
+      <h3>Grad-CAM, precomputed</h3>
+      <p>The browser model has no gradients, so for the six sample cases these maps were computed in PyTorch at the network's deepest decoder level, on the same window. Each explains one region's score over its predicted voxels; brighter means a larger contribution. Pick one under <em>Explanation map</em> above the slices.</p>
+      <div id="explain-maps" hidden>
+        <p>Case <span class="data" id="explain-case"></span>, window from voxel <span id="explain-window"></span>.</p>
+        <div id="explain-summary"></div>
+        <p id="sanity"></p>
+      </div>
+    </div>
+    <div>
+      <h3>Limits of these explanations</h3>
+      <ul class="bullets">
+        <li>They describe the model, not the disease.</li>
+        <li>Blanking a scan creates an input no scanner makes.</li>
+        <li>The four scans are correlated, so credit can shift between them.</li>
+        <li>Grad-CAM is coarse.</li>
+        <li>Six sample cases prove nothing general.</li>
+        <li>No clinician has reviewed them.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="how" aria-labelledby="how-title">
+  <h2 id="how-title">How it works</h2>
+  <div class="columns two">
+    <p class="prose">The four scans are read in this tab and never uploaded. The network runs on ONNX Runtime Web, on the graphics card with WebGPU where the browser has it, otherwise on the CPU with WebAssembly. It looks at the brain through windows of 128³ voxels, and the windows are averaged and thresholded into the three regions.</p>
+    <div>
+      <h3>Where the seconds go</h3>
+      <ol class="stages">
+        <li data-stage="read"><span class="stage-clause">First, unzip and read the four files.</span><span class="stage-time">0.1 seconds</span></li>
+        <li data-stage="prepare"><span class="stage-clause">Then normalise each scan and crop to the brain.</span><span class="stage-time">0.5 seconds</span></li>
+        <li data-stage="network"><span class="stage-clause">Then run <span id="stage-windows">4</span> windows of 128³ voxels through the network.</span><span class="stage-time">8.3 seconds</span></li>
+        <li data-stage="finish"><span class="stage-clause">Last, average, threshold and draw the regions.</span><span class="stage-time">0.3 seconds</span></li>
+      </ol>
+      <p class="source" id="stages-source">Measured on BraTS-GLI-01659-000 on a MacBook Pro M3 Pro, Chrome, WebGPU. Segment a case to see your own.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="results" aria-labelledby="results-title">
+  <h2 id="results-title">Results</h2>
+  <div class="columns two">
+    <div>
+      <table class="spec-table">
+        <caption>Mean Dice, 251 test cases of 246 patients</caption>
+        <thead><tr><th scope="col">Model</th><th scope="col" class="num">Parameters</th><th scope="col" class="num">Mean Dice</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Teacher</th><td class="num">62.19 M</td><td class="num">0.8786</td></tr>
+          <tr><th scope="row">This student</th><td class="num">4.70 M</td><td class="num">0.8954</td></tr>
+          <tr><th scope="row">Distilled student</th><td class="num">4.70 M</td><td class="num">0.8955</td></tr>
+        </tbody>
+      </table>
+      <p class="source">A region absent from the labels counts, as 1 if none is predicted, else 0.</p>
+      <table class="spec-table">
+        <caption>This student, by region</caption>
+        <thead><tr><th scope="col">Region</th><th scope="col" class="num">Dice</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><span class="swatch tc"></span> Tumour core</th><td class="num">0.9054</td></tr>
+          <tr><th scope="row"><span class="swatch wt"></span> Whole tumour</th><td class="num">0.9262</td></tr>
+          <tr><th scope="row"><span class="swatch et"></span> Enhancing tumour</th><td class="num">0.8547</td></tr>
+        </tbody>
+      </table>
+      <p class="source">Test cases were touched once, for these numbers.</p>
+    </div>
+    <div>
+      <table class="spec-table">
+        <caption>In the browser</caption>
+        <tbody>
+          <tr><th scope="row">Model file</th><td>9.4 MB, fp16</td></tr>
+          <tr><th scope="row">fp16 against fp32 on 94 validation cases</th><td>the same Dice to 4 decimals</td></tr>
+          <tr><th scope="row">1 − Dice against PyTorch on 10 test cases, WebGPU</th><td>tumour core 0.0004, whole 0.0002, enhancing 0.0001</td></tr>
+          <tr><th scope="row">Time per case</th><td>about 4.5 to 17 s on a MacBook Pro M3 Pro, Chrome, WebGPU</td></tr>
+          <tr><th scope="row">CPU fallback (WebAssembly)</th><td>tumour core gap 0.0047, accepted</td></tr>
+        </tbody>
+      </table>
+      <h3 id="limits">What it cannot claim</h3>
+      <ul class="bullets">
+        <li>Distillation against no distillation: +0.0000 [−0.0042, +0.0043], p = 0.496, no measurable effect</li>
+        <li>One training seed per model</li>
+        <li>Integrated gradients failed the weight-randomisation check, so they are not shown</li>
+        <li>Only skull-stripped, co-registered BraTS-style scans</li>
+        <li>Research demo only, not for clinical use</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="creator" aria-labelledby="creator-title">
+  <h2 id="creator-title">From the creator</h2>
+  <div class="columns two">
+    <div class="prose">
+      <p><a href="https://personalportfoliowebsite-iota.vercel.app/">Md. Mazharul Islam Nibir</a> built this end to end: a split of BraTS with no patient on both sides, a pretrained 62 M-parameter teacher, a student thirteen times smaller, a paired test that found no measurable gain from distillation, explanations that had to pass a sanity check, and a model small enough to run in a browser tab.</p>
+      <p>A related project, <a href="https://hyperspectral-imaging-tissue-segmen.vercel.app/">Spectral tissue</a>, segments tissue in hyperspectral images in real time (<a href="https://github.com/MazharulNibir1/realtime-hsi-tissue-segmentation">code</a>).</p>
+    </div>
+    <ul class="links">
+      <li><a href="https://github.com/MazharulNibir1/brats-seg">The code</a>, MIT</li>
+      <li><a href="https://github.com/MazharulNibir1">GitHub</a></li>
+      <li><a href="https://scholar.google.com/citations?user=eqYIQXoAAAAJ&amp;hl=en">Google Scholar</a></li>
+      <li><a href="https://www.linkedin.com/in/mazharul-islam-nibir-497480211/">LinkedIn</a></li>
+      <li><a href="https://personalportfoliowebsite-iota.vercel.app/">Portfolio</a></li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="footer-columns">
+    <div>
+      <p class="first">Research demo only, not for clinical use.</p>
+      <p>Your scans are read and segmented on this device; nothing is uploaded.</p>
+    </div>
+    <div>
+      <p class="first">Licences</p>
+      <p>Code: MIT. Model weights: CC BY-NC 4.0.</p>
+      <p>Runs on <a href="https://github.com/microsoft/onnxruntime">ONNX Runtime Web</a> 1.31.1 (MIT), draws with <a href="https://github.com/niivue/niivue">NiiVue</a> 0.69.0 (BSD-2-Clause), with <a href="https://github.com/gzuidhof/coi-serviceworker">coi-serviceworker</a> 0.1.7 (MIT). Type: Albert Sans (<a href="fonts/AlbertSans-OFL.txt">SIL OFL</a>). All served from this site (<a href="THIRD_PARTY_NOTICES.txt">notices</a>).</p>
+    </div>
+    <div class="citations" id="citations">
+      <p class="first">BraTS data</p>
+      <p>The sample cases and the MRI pictures on this page, slices windowed and cropped from them, are BraTS 2023 adult glioma data under <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. "Data used in this publication were obtained as part of the Brain Tumor Segmentation (BraTS) Challenge project through Synapse ID: <a href="https://www.synapse.org/brats2023">syn51156910</a>."</p>
+      <details>
+        <summary>Citations required by the BraTS terms</summary>
+        <ol>
+          <li>U.Baid, et al., The RSNA-ASNR-MICCAI BraTS 2021 Benchmark on Brain Tumor Segmentation and Radiogenomic Classification, arXiv:2107.02314, 2021.</li>
+          <li>B. H. Menze, A. Jakab, S. Bauer, J. Kalpathy-Cramer, K. Farahani, J. Kirby, et al. "The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS)", IEEE Transactions on Medical Imaging 34(10), 1993-2024 (2015) DOI: 10.1109/TMI.2014.2377694</li>
+          <li>S. Bakas, H. Akbari, A. Sotiras, M. Bilello, M. Rozycki, J.S. Kirby, et al., "Advancing The Cancer Genome Atlas glioma MRI collections with expert segmentation labels and radiomic features", Nature Scientific Data, 4:170117 (2017) DOI: 10.1038/sdata.2017.117</li>
+          <li>S. Bakas, H. Akbari, A. Sotiras, M. Bilello, M. Rozycki, J. Kirby, et al., "Segmentation Labels and Radiomic Features for the Pre-operative Scans of the TCGA-GBM collection", The Cancer Imaging Archive, 2017. DOI: 10.7937/K9/TCIA.2017.KLXWJJ1Q</li>
+          <li>S. Bakas, H. Akbari, A. Sotiras, M. Bilello, M. Rozycki, J. Kirby, et al., "Segmentation Labels and Radiomic Features for the Pre-operative Scans of the TCGA-LGG collection", The Cancer Imaging Archive, 2017. DOI: 10.7937/K9/TCIA.2017.GJQ7R0EF</li>
+          <li>A. Karargyris, R. Umeton, M.J. Sheller, A. Aristizabal, J. George, A. Wuest, S. Pati, et al. "Federated benchmarking of medical artificial intelligence with MedPerf". Nature Machine Intelligence. 5:799–810 (2023). DOI: https://doi.org/10.1038/s42256-023-00652-2</li>
+        </ol>
+        <p>Wording copied from the <a href="https://www.synapse.org/Synapse:syn51156910/wiki/627000">BraTS 2023 terms</a> on 15 December 2026.</p>
+      </details>
+    </div>
+  </div>
+  <p class="legal">© 2026 Md. Mazharul Islam Nibir · <a href="https://github.com/MazharulNibir1">GitHub</a> · <a href="https://scholar.google.com/citations?user=eqYIQXoAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/mazharul-islam-nibir-497480211/">LinkedIn</a></p>
+</footer>
+
+<div class="tour" id="tour" role="dialog" aria-labelledby="tour-title" aria-describedby="tour-text" hidden>
+  <p class="tour-count" id="tour-count"></p>
+  <h2 class="tour-title" id="tour-title" tabindex="-1"></h2>
+  <p id="tour-text"></p>
+  <div class="tour-actions">
+    <button class="button quiet" data-tour="back">Back</button>
+    <button class="button" data-tour="next">Next</button>
+    <button class="tour-skip" data-tour="skip">Skip the tour</button>
+  </div>
+</div>
+
+<script type="module" src="src/tour.js"></script>
+<script type="module" src="src/readout.js"></script>
+<script type="module" src="src/plate.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
