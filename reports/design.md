@@ -201,6 +201,14 @@ If width 8 misses 20 s on WebGPU, go in this order:
 - `coi-serviceworker` 0.1.7 (MIT) supplies the headers WASM threads need. It must be served from our origin and reloads the page once. If blocked, WASM uses one thread.
 - `pages.yml` downloads pinned ORT and NiiVue packages into the site at build time: no CDN and no large binaries in the repo. Images never leave the device.
 
+**Built (M7, 15 December 2026)** [V: headless Chrome 159, the M3 Pro MacBook]:
+
+- **One model file.** The page always loads the fp16 file; WASM runs it too, so fp32 is not published. WASM fp16 on the parity cases: 1 - mean agreement TC 0.0048, WT 0.0005, ET 0.0009, the same gap as WASM fp32 and from the same case (00033-000); 4.9-19.4 s per case. The page names the backend it used.
+- **Sample case, WebGPU fp16:** 8.7 s for 4 windows, 9.3 s with reading the files. WASM fp16 with the GPU disabled: 9.7 s. The bundled sample, an upload of its own four files matched by name, and the same files renamed and assigned by hand give the identical mask (39,714 voxels). A 240x240x150 file is refused with "expected 240x240x155 voxels". The 3D render shows the regions, rotates and hides each region. The expert labels can replace the prediction for the sample only.
+- **Live occlusion:** 5 window passes in 10.1 s, on the same window as the precomputed maps (start 85, 83, 27).
+- **Delivery:** the sample's five files and the explanation maps are raw or derived volumes (23.7 MB), so they are a release asset (`demo-sample-v1`, `demo-sample.tar.gz`) that `pages.yml` fetches and checks against a pinned SHA-256. Only `web/samples/explain/explain.json` is committed. The site holds only what `index.html` loads; `parity.html` is left out. A build of the site served without COOP/COEP headers became cross-origin isolated through `coi-serviceworker` and gave the same mask.
+- **Licence text** on the page is copied from the Synapse terms (read through Synapse's public wiki API on 15 December 2026): the attribution sentence, the BraTS-GLI citations 1-5 and the MedPerf citation required for any BraTS dataset. NiiVue's BSD-2-Clause notice ships as `THIRD_PARTY_NOTICES.txt`.
+
 ## 5. Explanations
 
 | Part | When | Shows |
@@ -214,6 +222,17 @@ If width 8 misses 20 s on WebGPU, go in this order:
 - Integrated gradients uses 32 steps and a zero baseline, which is each scan's brain mean after normalisation. Report the completeness gap.
 - Live occlusion uses one 128³ window centred on the predicted tumour: 1 + 4 = 5 window passes.
 - Sanity check: maps must change when the student's weights are randomised.
+
+**Result (sample case, 15 December 2026)** [V]: `cli explain` on the Mac (MPS) in 2.7 min, peak memory 5.4 GB, one 128³ pass at a time; no pod run is needed. Window start (85, 83, 27); predicted voxels in it TC 643, WT 39,737, ET 517.
+
+| Region | Completeness gap | IG rank correlation after randomising | Grad-CAM rank correlation |
+|---|---|---|---|
+| TC | 0.74 | 0.95 | 0.29 |
+| WT | 0.47 | 0.95 | 0.29 |
+| ET | 0.72 | 0.95 | -0.07 |
+
+- Limits fixed in `configs/explain.yaml` before the first run: a map fails the sanity check at a Spearman correlation of 0.5 or more on absolute values. **Grad-CAM passes; integrated gradients fail**: their maps barely change with random weights, so they mostly reflect the input. The gaps show 32 steps are too few for this network. The page prints both facts beside the maps; nothing was retuned.
+- Maps are written as uint8 NIfTI on the case's grid: integrated gradients keep the positive part, scaled per region by the 99.9th percentile over the four scans; Grad-CAM is scaled to its maximum.
 
 **Limits to print beside the maps:** they describe the model, not the disease; zeroing a scan creates an unrealistic input; the four scans are correlated, so credit can shift between them; Grad-CAM is coarse; one sample case proves nothing general; no clinician has reviewed them.
 
@@ -309,7 +328,9 @@ Other new or renamed files:
 | `src/brats_seg/metrics/stats.py` | Paired tests; separate from per-case metrics |
 | `src/brats_seg/utils/efficiency.py` | Parameter count and latency for the README |
 | `NOTICE` | Required credits |
-| `web/coi-serviceworker.js` | Must be its own same-origin file |
+| `web/coi-serviceworker.js` | Must be its own same-origin file; `pages.yml` copies it from npm `coi-serviceworker` 0.1.7 |
+| `src/brats_seg/xai/explain.py`, `configs/explain.yaml` | The `explain` command's case handling, files and sanity check; `saliency.py` keeps the methods |
+| `web/THIRD_PARTY_NOTICES.txt` | NiiVue's licence must ship with the site; its npm package has none |
 | `configs/export.yaml`, `configs/parity_cases.json` | Precision and parity limits; the parity and sample cases, read by Python and by the parity page |
 | `web/parity.html`, `web/src/parity.js`, `scripts/serve_web.py` | Development only: run the parity cases in a real browser and save the masks |
 | `scripts/setup_env.sh` to `setup_pod.sh`; `train_teacher.sh` to `train_baseline.sh` | Match the agreed script names; no teacher is trained |
