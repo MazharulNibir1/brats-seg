@@ -73,3 +73,16 @@ export function checkGrid(scans, dims = BRATS_DIMS, spacing = BRATS_SPACING) {
     }
   }
 }
+
+// File-name endings of each scan: BraTS 2023 names, then BraTS 2021 names.
+const SUFFIXES = { t2f: ["t2f", "flair"], t1c: ["t1c", "t1ce"], t1n: ["t1n", "t1"], t2w: ["t2w", "t2"] };
+
+/** For each channel, the index of the one file name ending in -suffix or _suffix plus .nii or
+ * .nii.gz (any case), or -1 if no file or several files match. */
+export function matchScans(names, channels) {
+  return channels.map((channel) => {
+    const pattern = new RegExp(`[-_](${SUFFIXES[channel].join("|")})\\.nii(\\.gz)?$`, "i");
+    const found = names.flatMap((name, index) => (pattern.test(name) ? [index] : []));
+    return found.length === 1 ? found[0] : -1;
+  });
+}
