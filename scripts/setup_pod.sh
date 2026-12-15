@@ -25,5 +25,5 @@ if [ "$before" != "$after" ]; then
   exit 1
 fi
 echo "$after"
-python -c "import brats_seg.engine.trainer, tensorboard.main, torch; print('imports work; CUDA available:', torch.cuda.is_available())"
+python -c "import brats_seg.engine.trainer, brats_seg.engine.final, tensorboard.main, torch; print('imports work; CUDA available:', torch.cuda.is_available())"
 df -h "$HOME" | tail -1
