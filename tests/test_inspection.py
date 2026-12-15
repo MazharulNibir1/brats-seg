@@ -9,7 +9,7 @@ import pytest
 
 from brats_seg.cli import main
 from brats_seg.data.inspection import SCANS, describe_workbook, inspect_case
-from brats_seg.utils.environment import compatibility_warnings
+from brats_seg.utils.environment import compatibility_warnings, dependency_problems
 
 SHAPE = (12, 10, 8)
 
@@ -169,3 +169,13 @@ def test_compatibility_warnings() -> None:
     assert len(old) == 3
     current = {"numpy": "2.5.5", "torch": "2.9.1", "monai": "1.6.2", "einops": "0.8.2"}
     assert compatibility_warnings((3, 12), current, True) == []
+
+
+def test_dependency_problems_are_named(tmp_path: Path) -> None:
+    requirements = tmp_path / "requirements.txt"
+    requirements.write_text("# comment\n\nnumpy>=2\nopenpyxl\n")
+    assert dependency_problems(requirements) == []
+    requirements.write_text("numpy==1.0\nno-such-package==2\n")
+    wrong, absent = dependency_problems(requirements)
+    assert wrong.startswith("requirements.txt needs numpy==1.0: found 2")
+    assert absent == "requirements.txt needs no-such-package==2: it is missing"

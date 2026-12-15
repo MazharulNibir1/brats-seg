@@ -1,11 +1,25 @@
-# Packages the pod's conda base lacks. torch 2.9.1 and NumPy 2.3.5 come from that base and must not
-# be reinstalled, so always install with --no-deps. --target also leaves every existing package
-# untouched. From the repository root:
-#   python -m pip install --no-deps --no-cache-dir --target "$HOME/inspect-deps" -r requirements-pod.txt
-#   PYTHONPATH="src:$HOME/inspect-deps" python -m brats_seg.cli evaluate --help
+# Packages added to the pod's conda base. torch 2.9.1 and NumPy 2.3.5 come from that base and must
+# not be reinstalled, so scripts/setup_pod.sh installs these with --no-deps into a separate folder.
+# That means every dependency must be listed here, except those torch itself already needs (fsspec,
+# jinja2, markupsafe, setuptools, typing-extensions).
 nibabel==5.3.3
 openpyxl==3.1.5
 et-xmlfile==2.0.0
 monai==1.6.2
 einops==0.8.2
 pyyaml==6.0.3
+packaging==26.4
+# Training
+pytorch-lightning==2.6.6
+lightning-utilities==0.15.3
+torchmetrics==1.9.0
+tqdm==4.70.1
+# Training curves
+tensorboard==2.22.0
+tensorboard-data-server==0.7.2
+absl-py==2.5.1
+grpcio==1.86.1
+markdown==3.11.4
+pillow==13.0.0
+protobuf==7.37.0
+werkzeug==3.1.9

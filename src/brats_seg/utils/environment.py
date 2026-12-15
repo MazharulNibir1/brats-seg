@@ -50,6 +50,32 @@ def compatibility_warnings(
     return found
 
 
+def dependency_problems(requirements: Path) -> list[str]:
+    """Pinned packages that are absent or differ, and any dependency of theirs that is unmet.
+
+    Needed because the pod installs with --no-deps, where pip itself does not report either.
+    """
+    try:
+        from packaging.requirements import Requirement
+    except ImportError:
+        return ["packaging is missing"]
+    lines = [line.strip() for line in requirements.read_text().splitlines()]
+    pins = [Requirement(line) for line in lines if line and not line.startswith("#")]
+    needed = [(requirements.name, pin) for pin in pins]
+    for pin in pins:
+        if _version(pin.name):
+            needed += [(pin.name, Requirement(text)) for text in metadata.requires(pin.name) or []]
+    problems = []
+    for owner, need in needed:
+        if need.marker and not need.marker.evaluate({"extra": ""}):
+            continue
+        found = _version(need.name)
+        if found is None or not need.specifier.contains(found, prereleases=True):
+            state = f"found {found}" if found else "it is missing"
+            problems.append(f"{owner} needs {need.name}{need.specifier}: {state}")
+    return problems
+
+
 def describe_environment(storage: Path) -> dict[str, Any]:
     """`storage` is any existing folder on the disk to measure."""
     try:
@@ -66,3 +92,9 @@ def describe_environment(storage: Path) -> dict[str, Any]:
         "free_disk_gib": round(shutil.disk_usage(storage).free / 2**30, 1),
         "warnings": compatibility_warnings(sys.version_info[:2], versions, numpy_has_core),
     }
+
+
+if __name__ == "__main__":  # python -m brats_seg.utils.environment requirements-pod.txt
+    unmet = dependency_problems(Path(sys.argv[1]))
+    print("\n".join(unmet) or "every package and dependency is present")
+    raise SystemExit(bool(unmet))
