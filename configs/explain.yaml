@@ -1,0 +1,6 @@
+# Explanations of the sample case (reports/design.md, section 5). Fixed before the first run.
+explain:
+  steps: 32  # integrated gradients
+  max_rank_correlation: 0.5  # sanity: a map this similar after randomising the weights fails
+  random_seed: 0  # the randomised weights
+  percentile: 99.9  # of a region's positive attributions over the four scans; shown as 255

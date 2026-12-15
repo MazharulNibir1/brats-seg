@@ -223,6 +223,29 @@ def _run_parity(args: argparse.Namespace) -> int:
     return int(not passed)
 
 
+def _run_explain(args: argparse.Namespace) -> int:
+    """Return 0 if the maps passed the randomisation check, 1 if not, 2 if the run could not
+    start. The maps are written either way."""
+    try:
+        from brats_seg.config import load_explain_config
+        from brats_seg.engine.inference import pick_device, report_device
+        from brats_seg.xai.explain import explain_case
+    except ImportError as error:
+        print(f"{error}. {INSTALL_HINT}", file=sys.stderr)
+        return 2
+    folder = args.case
+    if folder is None:
+        sample = json.loads((args.config_dir / "parity_cases.json").read_text())["sample"]
+        folder = Path("data/parity") / sample
+    device = pick_device()
+    report_device(device)
+    settings = load_explain_config(args.config_dir / "explain.yaml").explain
+    summary, passed = explain_case(args.checkpoint, folder, args.out, settings, device)
+    print(json.dumps(summary["regions"], indent=1))
+    print(f"== sanity check {'passed' if passed else 'FAILED'}; written to {args.out}")
+    return int(not passed)
+
+
 def _run_inspect(args: argparse.Namespace) -> int:
     """Return 0 if the data is clean, 1 if problems were found, 2 if the run could not start."""
     environment = _start(args)
@@ -359,6 +382,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     parity.add_argument("--config-dir", type=Path, default=Path("configs"))
     parity.set_defaults(run=_run_parity)
+
+    explain = commands.add_parser(
+        "explain", help="precompute the demo's explanation maps for the sample case"
+    )
+    explain.add_argument("--checkpoint", type=Path, required=True, help="the exported best.ckpt")
+    explain.add_argument(
+        "--case", type=Path, help="case folder (default: data/parity/<the sample case>)"
+    )
+    explain.add_argument("--out", type=Path, default=Path("web/samples/explain"))
+    explain.add_argument("--config-dir", type=Path, default=Path("configs"))
+    explain.set_defaults(run=_run_explain)
 
     args = parser.parse_args(argv)
     return args.run(args)

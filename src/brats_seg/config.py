@@ -168,6 +168,22 @@ class ExportConfig:
     parity: ParityCheck
 
 
+@dataclass(frozen=True)
+class ExplanationSettings:
+    """`max_rank_correlation`: the sanity check fails if any map keeps at least this Spearman
+    correlation once the weights are randomised. `percentile` of the attributions maps to 255."""
+
+    steps: int
+    max_rank_correlation: float
+    random_seed: int
+    percentile: float
+
+
+@dataclass(frozen=True)
+class ExplainConfig:
+    explain: ExplanationSettings
+
+
 RUN_FILES = ("data.yaml", "student.yaml", "base.yaml", "distill.yaml")
 
 
@@ -214,6 +230,10 @@ def load_final_config(path: Path) -> FinalConfig:
 
 def load_export_config(path: Path) -> ExportConfig:
     return _load(ExportConfig, [path])
+
+
+def load_explain_config(path: Path) -> ExplainConfig:
+    return _load(ExplainConfig, [path])
 
 
 def load_run_config(folder: Path, debug: bool = False) -> RunConfig:

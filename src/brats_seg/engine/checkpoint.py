@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import torch
+from monai.networks.nets import SegResNet
 from pytorch_lightning import Callback, LightningModule, Trainer
 
 from brats_seg.models.student import build_student
@@ -69,7 +70,7 @@ def file_sha256(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def load_student(path: Path) -> tuple[torch.nn.Module, dict[str, Any]]:
+def load_student(path: Path) -> tuple[SegResNet, dict[str, Any]]:
     """A trained student, in eval mode on the CPU, and the settings of the run that made it."""
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     settings = checkpoint["settings"]
