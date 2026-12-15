@@ -141,6 +141,8 @@ Student inference matches the browser: brain-box crop, 128³ windows, overlap 0.
 - **Primary:** KD minus baseline, mean Dice over the three regions, two-sided Wilcoxon signed-rank, α = 0.05.
 - **Secondary:** the six region x metric comparisons, Holm-corrected.
 - Report the mean difference with a 95% patient-bootstrap interval (10,000 resamples, fixed seed) before any p-value. The teacher is descriptive only.
+- **Fixed before any test result was seen (15 December 2026):** Wilcoxon drops zero differences (SciPy's default). The teacher's test Dice must match M1b within 0.001 mean Dice, or the evaluation stops. Students get inputs rounded to fp16 under bf16 autocast, exactly as in validation; "fp32" for the teacher uses PyTorch's defaults, which allow TF32 convolutions, as in M1b. HD95 uses MONAI's surface definition (face-connected boundary voxels, 1 mm, interpolated percentile), so it is not directly comparable with the BraTS challenge toolkit. A resume on another GPU is allowed, and every GPU used is listed.
+- Test set: 251 cases from 246 patients; 5 patients have two test scans.
 - **Limit of one seed (state in the README):** the test covers new cases for *these two* trained models. It cannot show whether KD would win again on retraining, because training variation is not measured. If seeds are added later, average each case over seeds before testing and show every per-seed difference.
 
 ## 4. ONNX and browser
