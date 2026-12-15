@@ -5,6 +5,8 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@niivue/niivue": "0.69.0",
+    "coi-serviceworker": "0.1.7",
     "onnxruntime-web": "1.31.1"
   }
 }

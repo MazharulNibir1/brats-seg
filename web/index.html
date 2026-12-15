@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brain tumour segmentation in the browser</title>
+<!-- Adds the headers WebAssembly threads need on GitHub Pages; reloads the page once. Copied
+     to the site root by .github/workflows/pages.yml; absent (and not needed) under
+     scripts/serve_web.py. -->
+<script src="coi-serviceworker.js"></script>
+<style>
+  :root { --ink: #1d232b; --muted: #59636e; --line: #d6dbe0; --accent: #0b5cad; }
+  body { font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: #fff; max-width: 72rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+  h1 { font-size: 1.6rem; margin: 0.5rem 0 0.25rem; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+  p, li { max-width: 48rem; }
+  .muted, small { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  @media (max-width: 52rem) { .grid { grid-template-columns: 1fr; } }
+  .box { border: 1px solid var(--line); border-radius: 6px; padding: 0.75rem 1rem; }
+  button { font: inherit; padding: 0.4rem 0.9rem; border-radius: 4px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #choices { display: grid; gap: 0.4rem; margin: 0.5rem 0; }
+  #choices label { display: flex; justify-content: space-between; gap: 0.5rem; }
+  #choices select { max-width: 60%; }
+  #status { min-height: 1.5em; font-weight: 500; }
+  #status.error { color: #b00020; }
+  progress { width: 100%; }
+  .controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; margin: 0.5rem 0; }
+  .swatch { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 2px; vertical-align: -0.1em; }
+  #view { height: min(80vh, 760px); background: #000; touch-action: none; }
+  table { border-collapse: collapse; margin: 0.5rem 0; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 0.25rem 0.6rem; text-align: left; vertical-align: top; }
+  .notice { font-size: 0.9rem; }
+  .notice ol { padding-left: 1.2rem; }
+</style>
+</head>
+<body>
+<h1>Brain tumour segmentation in the browser</h1>
+<p>A 4.7 M-parameter 3D network outlines a glioma in four brain MRI scans, running on this
+device. <strong>Your images never leave the device</strong>: they are read and segmented in
+this page, and nothing is uploaded. Research demo only, not a medical device.</p>
+<p class="muted">Model: running on <span id="backend">loading...</span>.
+<span id="wasm-note" hidden>WebGPU is not available here, so the model runs on the CPU, which is
+slower and agrees slightly less closely with PyTorch on one region (see the README).</span></p>
+
+<div class="grid">
+  <section class="box">
+    <h3>Sample case</h3>
+    <p><button id="sample">Segment the sample case</button>
+      <span class="muted">(<span id="sample-name"></span>, 17 MB)</span></p>
+    <div class="notice">
+      <p>The sample is one case of the BraTS 2023 adult glioma training data, shown unchanged
+      except for display; the coloured regions are this model's prediction unless you choose the
+      expert labels. Licensed under
+      <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>:
+      non-commercial use only.</p>
+      <p>"Data used in this publication were obtained as part of the Brain Tumor Segmentation
+      (BraTS) Challenge project through Synapse ID:
+      <a href="https://www.synapse.org/brats2023">syn51156910</a>."</p>
+      <details><summary>Citations required by the BraTS terms</summary>
+      <ol>
+        <li>U.Baid, et al., The RSNA-ASNR-MICCAI BraTS 2021 Benchmark on Brain Tumor Segmentation and Radiogenomic Classification, arXiv:2107.02314, 2021.</li>
+        <li>B. H. Menze, A. Jakab, S. Bauer, J. Kalpathy-Cramer, K. Farahani, J. Kirby, et al. "The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS)", IEEE Transactions on Medical Imaging 34(10), 1993-2024 (2015) DOI: 10.1109/TMI.2014.2377694</li>
+        <li>S. Bakas, H. Akbari, A. Sotiras, M. Bilello, M. Rozycki, J.S. Kirby, et al., "Advancing The Cancer Genome Atlas glioma MRI collections with expert segmentation labels and radiomic features", Nature Scientific Data, 4:170117 (2017) DOI: 10.1038/sdata.2017.117</li>
+        <li>S. Bakas, H. Akbari, A. Sotiras, M. Bilello, M. Rozycki, J. Kirby, et al., "Segmentation Labels and Radiomic Features for the Pre-operative Scans of the TCGA-GBM collection", The Cancer Imaging Archive, 2017. DOI: 10.7937/K9/TCIA.2017.KLXWJJ1Q</li>
+        <li>S. Bakas, H. Akbari, A. Sotiras, M. Bilello, M. Rozycki, J. Kirby, et al., "Segmentation Labels and Radiomic Features for the Pre-operative Scans of the TCGA-LGG collection", The Cancer Imaging Archive, 2017. DOI: 10.7937/K9/TCIA.2017.GJQ7R0EF</li>
+        <li>A. Karargyris, R. Umeton, M.J. Sheller, A. Aristizabal, J. George, A. Wuest, S. Pati, et al. "Federated benchmarking of medical artificial intelligence with MedPerf". Nature Machine Intelligence. 5:799–810 (2023). DOI: https://doi.org/10.1038/s42256-023-00652-2</li>
+      </ol>
+      <p>Wording copied from the <a href="https://www.synapse.org/Synapse:syn51156910/wiki/627000">BraTS 2023 terms</a> on 15 December 2026.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="box">
+    <h3>Your own scans</h3>
+    <p>Choose four NIfTI files (<code>.nii</code> or <code>.nii.gz</code>) of one patient:
+    T2-FLAIR, T1 with contrast, T1 and T2. They must be <strong>skull-stripped and co-registered</strong>
+    on the BraTS grid, 240 x 240 x 155 voxels of 1 mm, as BraTS provides them. Other scans are
+    refused; the model was not trained for them.</p>
+    <input type="file" id="files" multiple accept=".nii,.gz">
+    <div id="choose" hidden>
+      <p id="choose-note" class="muted"></p>
+      <div id="choices"></div>
+      <button id="segment-files">Segment these files</button>
+    </div>
+  </section>
+</div>
+
+<p id="status" role="status" aria-live="polite">Loading the model...</p>
+<progress id="progress" hidden></progress>
+
+<h2>Result</h2>
+<div class="controls">
+  <span>View:
+    <label><input type="radio" name="view" value="slices"> slices</label>
+    <label><input type="radio" name="view" value="3d"> 3D</label>
+    <label><input type="radio" name="view" value="both" checked> both</label>
+  </span>
+  <span>Regions:
+    <label><input type="checkbox" id="show-WT" checked> <span class="swatch" style="background:rgb(255,220,0)"></span> WT, whole tumour</label>
+    <label><input type="checkbox" id="show-TC" checked> <span class="swatch" style="background:rgb(230,40,40)"></span> TC, tumour core</label>
+    <label><input type="checkbox" id="show-ET" checked> <span class="swatch" style="background:rgb(40,140,255)"></span> ET, enhancing tumour</label>
+  </span>
+  <label id="truth-control" hidden><input type="checkbox" id="truth"> show the <strong>expert labels</strong> instead of the prediction</label>
+</div>
+<div id="view"><canvas id="canvas"></canvas></div>
+<p class="muted">Background: T1 with contrast. The regions are nested (ET inside TC inside WT),
+so each colour marks the part of a region outside the next one in. Drag in the 3D view to rotate
+it and scroll or pinch to zoom; click a slice to move the other views there.</p>
+
+<h2>Why this prediction?</h2>
+<p><button id="occlude" disabled>Run modality occlusion</button>
+<span class="muted">Any case: on one 128³ window centred on the predicted tumour, each scan in
+turn is set to zero (its brain average) and the drop in mean probability over each predicted
+region is measured. 5 passes of the model.</span></p>
+<div id="occlusion-result"></div>
+
+<div id="explain" hidden>
+  <p>Precomputed for the sample case only, because the browser model has no gradients:
+  integrated gradients (<span id="steps"></span> steps, baseline zero, each scan's brain average)
+  per region and scan, and Grad-CAM at the deepest decoder level, on the same window. Each map
+  explains the sum of one region's scores over the voxels predicted as that region; brighter
+  means a larger contribution that raised it.</p>
+  <label>Map: <select id="map"><option value="">none</option></select></label>
+  <div id="explain-summary"></div>
+  <p class="muted">Completeness gap: how far the integrated gradients miss the change in score
+  they should add up to, as a fraction of it; far from 0 means the maps are rough. Correlation
+  after randomising: rank correlation between each map and the same map from a network with
+  random weights; a map that barely changes reflects the input more than the model.</p>
+  <p id="sanity"></p>
+</div>
+<div class="box notice">
+  <strong>Limits of these explanations.</strong>
+  <ul>
+    <li>They describe the model, not the disease.</li>
+    <li>Zeroing a scan creates an unrealistic input.</li>
+    <li>The four scans are correlated, so credit can shift between them.</li>
+    <li>Grad-CAM is coarse.</li>
+    <li>One sample case proves nothing general.</li>
+    <li>No clinician has reviewed them.</li>
+  </ul>
+</div>
+
+<h2>Licences</h2>
+<p class="notice">Code: MIT. Model weights: CC BY-NC 4.0, as they were trained on BraTS data.
+Runs on <a href="https://github.com/microsoft/onnxruntime">ONNX Runtime Web</a> 1.31.1 (MIT) and
+draws with <a href="https://github.com/niivue/niivue">NiiVue</a> 0.69.0 (BSD-2-Clause);
+<a href="https://github.com/gzuidhof/coi-serviceworker">coi-serviceworker</a> 0.1.7 (MIT).
+All are served from this site; nothing is loaded from elsewhere
+(<a href="THIRD_PARTY_NOTICES.txt">notices</a>).</p>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
