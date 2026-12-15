@@ -2,8 +2,8 @@ Third-party software served with this site
 
 ONNX Runtime Web 1.31.1: MIT License, Copyright (c) Microsoft Corporation (notice kept in its file).
 coi-serviceworker 0.1.7: MIT License (coi-serviceworker.LICENSE).
-Imbue and Albert Sans (latin subsets, as served by Google Fonts): SIL Open Font License 1.1
-(fonts/Imbue-OFL.txt, fonts/AlbertSans-OFL.txt).
+Albert Sans (latin subset, as served by Google Fonts): SIL Open Font License 1.1
+(fonts/AlbertSans-OFL.txt).
 
 NiiVue 0.69.0 (https://github.com/niivue/niivue):
 
