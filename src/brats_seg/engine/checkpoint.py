@@ -1,11 +1,14 @@
 """Keep the last and the best checkpoint of a run, and find where to resume."""
 
+import hashlib
 import os
 from pathlib import Path
 from typing import Any
 
 import torch
 from pytorch_lightning import Callback, LightningModule, Trainer
+
+from brats_seg.models.student import build_student
 
 LAST, BEST = "last.ckpt", "best.ckpt"
 VAL_DICE = "val/dice_mean"
@@ -59,3 +62,19 @@ def find_resume_point(folder: Path, settings: dict[str, Any]) -> tuple[Path | No
     if changed := [k for k in settings | made_with if settings.get(k) != made_with.get(k)]:
         raise ValueError(f"{path} was made with different {', '.join(changed)}")
     return path, checkpoint["global_step"]
+
+
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def load_student(path: Path) -> tuple[torch.nn.Module, dict[str, Any]]:
+    """A trained student, in eval mode on the CPU, and the settings of the run that made it."""
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    settings = checkpoint["settings"]
+    student = build_student(settings["student"]["width"])
+    prefix = "student."
+    state = checkpoint["state_dict"]
+    student.load_state_dict({name.removeprefix(prefix): state[name] for name in state})
+    return student.eval(), settings

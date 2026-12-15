@@ -159,6 +159,70 @@ def _run_train(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_export(args: argparse.Namespace) -> int:
+    """Return 0 if both files were written and match PyTorch, 2 if the run could not start."""
+    try:
+        from brats_seg.export.onnx_export import export_checkpoint
+    except ImportError as error:
+        print(f"{error}. {INSTALL_HINT}", file=sys.stderr)
+        return 2
+    description = export_checkpoint(args.checkpoint, args.out)
+    for precision, model in description["models"].items():
+        size = (args.out / model["file"]).stat().st_size / 1e6
+        print(f"{precision}: {model['file']}, {size:.1f} MB, error {model['relative_error']:.1e}")
+    print(f"== written to {args.out}, with student.json")
+    return 0
+
+
+def _run_precision(args: argparse.Namespace) -> int:
+    """Return 0 after printing the val comparison, 2 if the run could not start."""
+    if _start(args) is None:
+        return 2
+    try:
+        from brats_seg.config import load_export_config, load_run_config, load_teacher_config
+        from brats_seg.data.dataset import list_cases
+        from brats_seg.data.splits import development_cases
+        from brats_seg.engine.inference import pick_device, report_device
+        from brats_seg.export.parity import compare_precision
+        from brats_seg.models.teacher import fetch_folds
+    except ImportError as error:
+        print(f"{error}. {INSTALL_HINT}", file=sys.stderr)
+        return 2
+    device = pick_device()
+    report_device(device)
+    folds = fetch_folds(load_teacher_config(args.config_dir / "teacher.yaml").files, args.out_root)
+    split = load_run_config(args.config_dir).split
+    _, val = development_cases(
+        list_cases(args.data_root, folds), split, args.config_dir / "splits.json"
+    )
+    check = load_export_config(args.config_dir / "export.yaml").precision
+    result = compare_precision(args.checkpoint, val[: args.limit], device, check.max_dice_loss)
+    (args.out_root / "precision.md").write_text(result)
+    print(f"== paste this back; also in {args.out_root / 'precision.md'}\n{result}")
+    return 0
+
+
+def _run_parity(args: argparse.Namespace) -> int:
+    """Return 0 if the browser's masks match PyTorch's, 1 if not, 2 if the run could not start."""
+    try:
+        from brats_seg.config import load_export_config
+        from brats_seg.data.dataset import Case
+        from brats_seg.engine.inference import pick_device
+        from brats_seg.export.parity import compare_browser
+    except ImportError as error:
+        print(f"{error}. {INSTALL_HINT}", file=sys.stderr)
+        return 2
+    names = json.loads((args.config_dir / "parity_cases.json").read_text())["parity"]
+    cases = [Case(args.cases / name, fold=0) for name in names]
+    check = load_export_config(args.config_dir / "export.yaml").parity
+    result, passed = compare_browser(
+        args.checkpoint, cases, args.browser, pick_device(), check.max_dice_gap
+    )
+    (args.browser / "parity.md").write_text(result)
+    print(f"{result}== also in {args.browser / 'parity.md'}")
+    return int(not passed)
+
+
 def _run_inspect(args: argparse.Namespace) -> int:
     """Return 0 if the data is clean, 1 if problems were found, 2 if the run could not start."""
     environment = _start(args)
@@ -269,6 +333,32 @@ def main(argv: list[str] | None = None) -> int:
         "--debug", action="store_true", help="tiny synthetic data and teacher; needs no data root"
     )
     train.set_defaults(run=_run_train)
+
+    export = commands.add_parser("export", help="write the browser's ONNX files from a student")
+    export.add_argument("--checkpoint", type=Path, required=True, help="a best.ckpt")
+    export.add_argument("--out", type=Path, default=Path("web/models"))
+    export.set_defaults(run=_run_export)
+
+    precision = commands.add_parser(
+        "precision", help="val Dice of a student in fp32 and fp16, to choose the shipped file"
+    )
+    _add_root(precision, "--data-root", "DATA_ROOT", "folder holding the workbook and the cases")
+    _add_root(precision, "--out-root", "OUT_ROOT", "folder with the teacher's fold file")
+    precision.add_argument("--checkpoint", type=Path, required=True, help="a best.ckpt")
+    precision.add_argument("--config-dir", type=Path, default=Path("configs"))
+    precision.add_argument("--limit", type=_positive, help="quick run: the first N val cases")
+    precision.set_defaults(run=_run_precision)
+
+    parity = commands.add_parser(
+        "parity", help="compare the masks the browser wrote with PyTorch's, on the parity cases"
+    )
+    parity.add_argument("--checkpoint", type=Path, required=True, help="the exported best.ckpt")
+    parity.add_argument("--cases", type=Path, default=Path("data/parity"))
+    parity.add_argument(
+        "--browser", type=Path, required=True, help="folder the parity page wrote to"
+    )
+    parity.add_argument("--config-dir", type=Path, default=Path("configs"))
+    parity.set_defaults(run=_run_parity)
 
     args = parser.parse_args(argv)
     return args.run(args)

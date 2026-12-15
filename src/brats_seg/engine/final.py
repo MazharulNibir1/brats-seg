@@ -3,7 +3,6 @@
 Resumable: each case is scored once, for every model, and written before the next one starts.
 """
 
-import hashlib
 import json
 import time
 from collections.abc import Callable
@@ -20,7 +19,7 @@ from brats_seg.data.dataset import Case, list_cases
 from brats_seg.data.loader import prefetch
 from brats_seg.data.splits import Split, cases_digest, checked_split
 from brats_seg.data.transforms import normalised, region_masks
-from brats_seg.engine.checkpoint import BEST, find_resume_point
+from brats_seg.engine.checkpoint import BEST, file_sha256, find_resume_point, load_student
 from brats_seg.engine.evaluation import CASES_AHEAD, TEACHER_CHECK, open_teacher_check
 from brats_seg.engine.inference import (
     pick_device,
@@ -32,7 +31,6 @@ from brats_seg.engine.summary import markdown, summarise, write_csv
 from brats_seg.engine.trainer import Arm, run_settings
 from brats_seg.metrics.brats import MISSING_HD95, average_dice, strict_dice, strict_hd95
 from brats_seg.models.registry import build_teacher
-from brats_seg.models.student import build_student
 from brats_seg.models.teacher import fetch_folds
 from brats_seg.utils.efficiency import count_parameters
 from brats_seg.utils.jsonlog import JsonLog, lock
@@ -41,11 +39,6 @@ ARMS: tuple[Arm, ...] = ("baseline", "distill")
 TEACHER = "teacher"
 
 type Segmenter = Callable[[torch.Tensor], torch.Tensor]  # scans to (region, x, y, z) masks
-
-
-def file_sha256(path: Path) -> str:
-    with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def load_students(
@@ -71,14 +64,10 @@ def load_students(
             _, step = find_resume_point(folder, settings)
             if step != run.training.steps or not (folder / BEST).exists():
                 raise ValueError(f"{folder} is unfinished: step {step} of {run.training.steps}")
-            checkpoint = torch.load(folder / BEST, map_location="cpu", weights_only=True)
-            if checkpoint["settings"] != settings:
+            student, made_with = load_student(folder / BEST)
+            if made_with != settings:
                 raise ValueError(f"{folder / BEST} was made with other settings than {folder}")
-            student = build_student(config.student.width)
-            prefix = "student."
-            state = checkpoint["state_dict"]
-            student.load_state_dict({name.removeprefix(prefix): state[name] for name in state})
-            students[f"{arm}/{seed}"] = (student.eval(), file_sha256(folder / BEST))
+            students[f"{arm}/{seed}"] = (student, file_sha256(folder / BEST))
     return students
 
 

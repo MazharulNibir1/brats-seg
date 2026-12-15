@@ -148,6 +148,26 @@ class FinalConfig:
     report: ReportConfig
 
 
+@dataclass(frozen=True)
+class PrecisionCheck:
+    """fp16 ships only if it loses at most `max_dice_loss` val mean Dice in every region."""
+
+    max_dice_loss: float
+
+
+@dataclass(frozen=True)
+class ParityCheck:
+    """`max_dice_gap`: largest 1 - mean Dice between browser and PyTorch masks, per region."""
+
+    max_dice_gap: float
+
+
+@dataclass(frozen=True)
+class ExportConfig:
+    precision: PrecisionCheck
+    parity: ParityCheck
+
+
 RUN_FILES = ("data.yaml", "student.yaml", "base.yaml", "distill.yaml")
 
 
@@ -190,6 +210,10 @@ def load_teacher_config(path: Path) -> TeacherConfig:
 
 def load_final_config(path: Path) -> FinalConfig:
     return _load(FinalConfig, [path])
+
+
+def load_export_config(path: Path) -> ExportConfig:
+    return _load(ExportConfig, [path])
 
 
 def load_run_config(folder: Path, debug: bool = False) -> RunConfig:

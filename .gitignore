@@ -17,3 +17,5 @@ runs/
 /reports/jobs.md
 /reports/stack.md
 /.claude/
+/web/models/*.onnx
+/web/node_modules/

@@ -1,0 +1,5 @@
+# Checks on the browser's model files (reports/design.md, section 4). Fixed before either runs.
+precision:
+  max_dice_loss: 0.002  # val mean Dice per region that fp16 may lose against fp32
+parity:
+  max_dice_gap: 0.002  # 1 - mean Dice between browser and PyTorch masks, per region
