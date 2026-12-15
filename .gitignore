@@ -25,3 +25,7 @@ runs/
 /web/samples/BraTS-*
 /.taste-skill/
 /web/samples/slices/
+# Impeccable runtime folders: screenshots, mocks and design questions.
+/.impeccable/review/
+/.impeccable/mocks/
+/.impeccable/questions/
