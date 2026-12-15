@@ -149,8 +149,7 @@ async function runCase(buffers, truth, sample) {
       + `${seconds(performance.now() - begin)} including reading the files.`);
     // For page modules that print the result (readout.js) or draw around the slices (plate.js).
     document.dispatchEvent(new CustomEvent("segmented", { detail: {
-      name: sample?.case ?? "your scans", mask: result.mask, spacing: scans[0].spacing, ms: result.ms,
-      backend, precision: PRECISION, sha256: models.models[PRECISION].sha256, slices,
+      name: sample?.case ?? "your scans", mask: result.mask, spacing: scans[0].spacing, slices,
     } }));
     await showExplanation(sample);
   } catch (error) {
@@ -161,7 +160,7 @@ async function runCase(buffers, truth, sample) {
   }
 }
 
-/** The stage bar, from this run: the windows' share from when each finished, the preparation
+/** The stage timings, from this run: the windows' share from when each finished, the preparation
  * as the wait for the first window less one window's time. */
 function showStages(read, sent, returned, drawn, windows) {
   const window = windows > 1 ? (ticks.at(-1) - ticks[0]) / (windows - 1) : ticks[0] - sent;
@@ -172,9 +171,7 @@ function showStages(read, sent, returned, drawn, windows) {
     finish: drawn - ticks.at(-1),
   };
   for (const [stage, ms] of Object.entries(times)) {
-    const segment = document.querySelector(`[data-stage=${stage}]`);
-    segment.style.flexGrow = ms;
-    segment.querySelector(".stage-time").textContent = `${(ms / 1000).toFixed(1)} seconds`;
+    document.querySelector(`[data-stage=${stage}] .stage-time`).textContent = `${(ms / 1000).toFixed(1)} seconds`;
   }
   $("stage-windows").textContent = windows;
   $("stages-source").textContent = `Measured just now on this device, ${backend}, `

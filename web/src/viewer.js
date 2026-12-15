@@ -82,13 +82,13 @@ export class Viewer {
     this.labels = this.map = this.wanted = this.regions = null;
   }
 
-  /** The three planes in a row, or in a column when the canvas is taller than wide. Pages with
-   * body class one-scale draw them at one scale on one baseline (oneScaleLayout). */
+  /** The three planes at one scale, in a row on one baseline, or in a column when the canvas is
+   * taller than wide (oneScaleLayout); in even thirds until a scan is loaded. */
   layOut() {
     const { width, height } = this.nv.canvas;
     const row = width >= height;
     const volume = this.nv.volumes[0];
-    const positions = volume && document.body.classList.contains("one-scale")
+    const positions = volume
       ? oneScaleLayout(width, height, [1, 2, 3].map((i) => volume.dimsRAS[i] * volume.pixDimsRAS[i]), row)
       : PLANES.map((_, i) => (row ? [i / 3, 0, 1 / 3, 1] : [0, i / 3, 1, 1 / 3]));
     this.nv.setCustomLayout(PLANES.map((sliceType, i) => ({ sliceType, position: positions[i] })));

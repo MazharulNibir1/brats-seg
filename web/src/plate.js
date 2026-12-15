@@ -1,5 +1,5 @@
-// The atlas plate (demo3.html): millimetre rulers along the outer edges of the three slice views,
-// an atlas label in each view and the crosshair in mm. All positions come from NiiVue's own tile
+// The atlas plate (index.html): millimetre rulers along the outer edges of the three slice views,
+// an atlas label for each view and the crosshair in mm. All positions come from NiiVue's own tile
 // geometry (screenSlices) and scanner coordinates, so the rulers match the drawn image and never
 // sit on it: they are drawn in the frame around the canvas.
 
@@ -30,7 +30,7 @@ function ruler(from, to, at, [x0, y0], side, horizontal, taken) {
     const [x, y] = horizontal ? [at(value), y0] : [x0, at(value)];
     parts.push(element("line", { x1: x, y1: y, x2: x + side.x * length, y2: y + side.y * length }));
     const along = horizontal ? x : y;
-    if (labelled && !taken.some((p) => Math.abs(p - along) < 28)) {
+    if (labelled && !taken.some((p) => Math.abs(p - along) < 34)) {
       taken.push(along);
       parts.push(element("text", {
         x: x + side.x * (LONG + 4), y: y + side.y * (LONG + 4),
@@ -69,8 +69,9 @@ function draw(nv) {
   const centre = nv.frac2mm(nv.scene.crosshairPos);
   tiles.forEach(({ leftTopWidthHeight: [l, t] }, i) => {
     const [name, cut] = PLANES[i];
-    parts.push(element("text", { class: "plane", x: left + l / dpr + 8, y: top + t / dpr + 8, "dominant-baseline": "hanging" },
-      `${name}, ${"xyz"[cut]} = ${mm(centre[cut])} mm`));
+    // Above the row, clear of the image and the crosshair; in a column, in each tile's corner.
+    const at = row ? { x: left + l / dpr, y: top - 12 } : { x: left + l / dpr + 8, y: top + t / dpr + 8, "dominant-baseline": "hanging" };
+    parts.push(element("text", { class: "plane", ...at }, `${name}, ${"xyz"[cut]} = ${mm(centre[cut])} mm`));
   });
   frame.replaceChildren(...parts);
   crosshair.textContent = `x ${mm(centre[0])}, y ${mm(centre[1])}, z ${mm(centre[2])} mm`;
