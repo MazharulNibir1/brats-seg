@@ -10,7 +10,7 @@ import torch
 from brats_seg import cli
 from brats_seg.data import synthetic
 from brats_seg.models.student import build_student
-from brats_seg.xai.explain import tumour_window
+from brats_seg.xai.explain import _spearman, tumour_window
 from brats_seg.xai.saliency import integrated_gradients
 
 PROTOCOL = {"roi": 16, "overlap": 0.5, "blending": "constant", "threshold": 0.5, "window_batch": 2}
@@ -78,3 +78,9 @@ def test_explain_fails_when_randomising_leaves_the_weights_unchanged(tmp_path: P
         assert (
             min(region["rank_correlation_randomised"].values()) > 0.9
         )  # GPU noise reorders near-ties
+
+
+def test_a_constant_map_has_no_correlation_rather_than_nan() -> None:
+    # Grad-CAM can be zero everywhere; the browser cannot parse NaN in explain.json.
+    assert _spearman(torch.zeros(2, 3), torch.rand(2, 3)) is None
+    assert _spearman(torch.arange(6.0), torch.arange(6.0)) == pytest.approx(1.0)

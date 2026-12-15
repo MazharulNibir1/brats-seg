@@ -2,6 +2,7 @@
 that they change when the student's weights are randomised (reports/design.md, section 5)."""
 
 import json
+import math
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -57,8 +58,10 @@ def _maps(
     return maps
 
 
-def _spearman(a: torch.Tensor, b: torch.Tensor) -> float:
-    return float(stats.spearmanr(a.flatten().numpy(), b.flatten().numpy()).statistic)
+def _spearman(a: torch.Tensor, b: torch.Tensor) -> float | None:
+    """None where a map is constant (Grad-CAM can be zero everywhere): JSON has no NaN."""
+    value = float(stats.spearmanr(a.flatten().numpy(), b.flatten().numpy()).statistic)
+    return None if math.isnan(value) else value
 
 
 def _save(path: Path, window: np.ndarray, start: tuple[int, int, int], like: Any) -> None:
@@ -110,9 +113,9 @@ def explain_case(
                 "grad_cam": _spearman(cam, random_cam),
             },
         }
-    # A NaN correlation (a constant map) counts as changed.
+    # No correlation (a constant map) counts as changed.
     passed = not any(
-        value >= settings.max_rank_correlation
+        value is not None and value >= settings.max_rank_correlation
         for region in regions.values()
         for value in region["rank_correlation_randomised"].values()
     )
