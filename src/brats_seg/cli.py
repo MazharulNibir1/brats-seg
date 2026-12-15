@@ -237,12 +237,13 @@ def _run_explain(args: argparse.Namespace) -> int:
     if folder is None:
         sample = json.loads((args.config_dir / "parity_cases.json").read_text())["sample"]
         folder = Path("data/parity") / sample
+    out = args.out or Path("web/samples/explain") / folder.name
     device = pick_device()
     report_device(device)
     settings = load_explain_config(args.config_dir / "explain.yaml").explain
-    summary, passed = explain_case(args.checkpoint, folder, args.out, settings, device)
+    summary, passed = explain_case(args.checkpoint, folder, out, settings, device)
     print(json.dumps(summary["regions"], indent=1))
-    print(f"== sanity check {'passed' if passed else 'FAILED'}; written to {args.out}")
+    print(f"== sanity check {'passed' if passed else 'FAILED'}; written to {out}")
     return int(not passed)
 
 
@@ -384,13 +385,15 @@ def main(argv: list[str] | None = None) -> int:
     parity.set_defaults(run=_run_parity)
 
     explain = commands.add_parser(
-        "explain", help="precompute the demo's explanation maps for the sample case"
+        "explain", help="precompute the demo's explanation maps for one sample case"
     )
     explain.add_argument("--checkpoint", type=Path, required=True, help="the exported best.ckpt")
     explain.add_argument(
         "--case", type=Path, help="case folder (default: data/parity/<the sample case>)"
     )
-    explain.add_argument("--out", type=Path, default=Path("web/samples/explain"))
+    explain.add_argument(
+        "--out", type=Path, help="output folder (default: web/samples/explain/<case name>)"
+    )
     explain.add_argument("--config-dir", type=Path, default=Path("configs"))
     explain.set_defaults(run=_run_explain)
 

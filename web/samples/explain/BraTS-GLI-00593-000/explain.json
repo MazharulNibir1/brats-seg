@@ -1,0 +1,39 @@
+{
+ "case": "BraTS-GLI-00593-000",
+ "checkpoint_sha256": "69e1e2d25ccdce14d1aa329cf0173422a08b7fce6d54cb2d7d61779d537e94fd",
+ "window_start": [
+  76,
+  86,
+  27
+ ],
+ "roi": 128,
+ "steps": 32,
+ "max_rank_correlation": 0.5,
+ "sanity_passed": false,
+ "regions": {
+  "TC": {
+   "predicted_voxels": 57256,
+   "completeness_gap": 0.9569880366325378,
+   "rank_correlation_randomised": {
+    "integrated_gradients": 0.9212800485811691,
+    "grad_cam": 0.27819461737057405
+   }
+  },
+  "WT": {
+   "predicted_voxels": 85635,
+   "completeness_gap": 0.8860739469528198,
+   "rank_correlation_randomised": {
+    "integrated_gradients": 0.9180074846497005,
+    "grad_cam": 0.06700051989629209
+   }
+  },
+  "ET": {
+   "predicted_voxels": 40268,
+   "completeness_gap": 0.8164767026901245,
+   "rank_correlation_randomised": {
+    "integrated_gradients": 0.912349845860436,
+    "grad_cam": 0.2756487582934515
+   }
+  }
+ }
+}

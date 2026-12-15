@@ -1,0 +1,17 @@
+{
+ "about": "The demo's sample cases, chosen by hand from the 11 test cases drawn at random in reports/design.md (section 4). scan: the background each opens on. dice: the shipped model's (baseline/0) test Dice from docs/results/per_case.csv. wt_ml: whole tumour in the expert labels, 1 mm voxels.",
+ "samples": [
+  {"case": "BraTS-GLI-01659-000", "scan": "t2w", "title": "A large tumour", "wt_ml": 145.8,
+   "dice": {"TC": 0.9869, "WT": 0.9726, "ET": 0.9810}},
+  {"case": "BraTS-GLI-00593-000", "scan": "t2f", "title": "Oedema on FLAIR", "wt_ml": 85.1,
+   "dice": {"TC": 0.9631, "WT": 0.9795, "ET": 0.9276}},
+  {"case": "BraTS-GLI-01242-000", "scan": "t1n", "title": "Plain T1", "wt_ml": 80.6,
+   "dice": {"TC": 0.9527, "WT": 0.9256, "ET": 0.9153}},
+  {"case": "BraTS-GLI-00613-001", "scan": "t1c", "title": "A patient's second scan", "wt_ml": 59.9,
+   "dice": {"TC": 0.8026, "WT": 0.7964, "ET": 0.8791}},
+  {"case": "BraTS-GLI-00729-000", "scan": "t1c", "title": "The smallest tumour", "wt_ml": 16.4,
+   "dice": {"TC": 0.9837, "WT": 0.8906, "ET": 0.9604}},
+  {"case": "BraTS-GLI-00033-000", "scan": "t1c", "title": "A hard case", "wt_ml": 163.8,
+   "dice": {"TC": 0.3044, "WT": 0.9672, "ET": 0.6898}}
+ ]
+}

@@ -21,6 +21,7 @@ runs/
 # The fp16 model is shipped to Pages (CC BY-NC 4.0).
 !/web/models/student_fp16.onnx
 /web/node_modules/
-# The sample case is a raw volume: Pages fetches it from a release (pages.yml).
+# The sample cases are raw volumes and their pictures derived data: Pages fetches them from a release (pages.yml).
 /web/samples/BraTS-*
 /.taste-skill/
+/web/samples/slices/
