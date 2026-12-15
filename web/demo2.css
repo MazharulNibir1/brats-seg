@@ -1,0 +1,109 @@
+/* demo2, "Journal figure": the page reads like a figure and tables from a research paper. White
+   ground, black text, panels lettered a to e with captions beneath (the tour names them too), and
+   tables with rules above and below only. */
+
+:root {
+  --ink: #111;
+  --muted: #555b61;
+  --action: #111;
+  --action-hover: #3d4248;
+  --rule: #d9dcdf;
+}
+
+a { color: var(--ink); }
+
+/* ---------- top bar ---------- */
+.topbar { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.4rem 1.25rem; max-width: 1240px; margin: 0 auto; padding: 0.9rem var(--m) 0.7rem; }
+.brand { display: flex; align-items: baseline; gap: 0.6rem; }
+.name { font-weight: 700; text-decoration: none; }
+.byline { color: var(--muted); font-size: var(--small); text-decoration: none; }
+.byline:hover { text-decoration: underline; }
+.topbar nav { margin-left: auto; }
+.topbar nav ul { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.topbar nav a { text-decoration: none; }
+.topbar nav a:hover { text-decoration: underline; }
+
+/* ---------- the paper ---------- */
+.paper { max-width: 1240px; margin: 0 auto; padding: 0 var(--m) 3rem; }
+.intro { border-top: 2px solid var(--ink); padding: 0.85rem 0 1rem; display: grid; grid-template-columns: auto minmax(0, 75ch); gap: 0.25rem 2rem; align-items: baseline; }
+h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+.intro p { color: var(--muted); }
+
+/* the figure: panels a to e, each captioned beneath */
+.figure { display: grid; gap: 1.25rem; }
+.panel { display: grid; gap: 0.6rem; min-width: 0; }
+.panel figcaption { font-size: var(--small); color: var(--muted); max-width: 120ch; }
+.panel figcaption b { color: var(--ink); font-size: 0.9375rem; }
+.panel figcaption strong { color: var(--ink); font-weight: 600; }
+.panel-body { display: grid; gap: 0.75rem; justify-items: start; align-content: start; }
+.panel-a legend, .toolbar legend, .render-side legend { font-weight: 600; font-size: var(--small); }
+.panel-a legend { margin-bottom: 0.3rem; }
+.panel-a .panel-body { justify-items: stretch; }
+#samples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1.25rem; border-top: 1px solid var(--ink); }
+#samples li { border-bottom: 1px solid var(--rule); }
+.run-line { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.75rem 2rem; }
+#run-row { display: flex; align-items: start; gap: 1rem; }
+#run-row .muted { font-size: var(--small); }
+.run { min-height: 40px; }
+.upload { max-width: 60ch; }
+.upload summary { font-weight: 600; padding: 0.4rem 0; }
+.upload[open] { display: grid; gap: 0.6rem; justify-items: start; }
+.upload p { font-size: var(--small); }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.75rem; border-top: 1px solid var(--ink); padding-top: 0.6rem; }
+.toolbar fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; }
+.toolbar legend { float: left; margin-right: 0.25rem; }
+.map { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: var(--small); }
+.map select { font-weight: 400; font-size: var(--body); }
+
+.panel-c { border-top: 1px solid var(--ink); padding-top: 0.75rem; }
+.render { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.render-side { display: grid; gap: 1rem; justify-items: start; }
+.render-side fieldset { display: grid; gap: 0.4rem; }
+.render-side legend { margin-bottom: 0.3rem; }
+.explain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; border-top: 1px solid var(--ink); padding-top: 0.75rem; }
+.explain .panel { grid-template-rows: 1fr auto; }
+#explain-maps:not([hidden]) + .empty { display: none; }
+.empty { color: var(--muted); font-size: var(--small); }
+
+/* ---------- sections and tables ---------- */
+.block { padding-top: 2.5rem; }
+.block h2 { font-size: 1.125rem; font-weight: 600; margin-bottom: 0.75rem; }
+.block h3 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+.bullets { list-style: disc; padding-left: 1.1rem; display: grid; gap: 0.25rem; max-width: 75ch; }
+.tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 3rem; align-items: start; }
+.tables .wide { grid-column: 1 / -1; }
+.tables table, .stages-table { width: 100%; }
+caption, .table-caption { caption-side: top; text-align: left; font-size: var(--small); color: var(--muted); padding-bottom: 0.5rem; }
+caption b, .table-caption b { color: var(--ink); }
+.tables table { border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+.tables :is(th, td) { padding: 0.35rem 1rem 0.35rem 0; vertical-align: top; }
+.tables thead th { border-bottom: 0.75px solid var(--ink); font-weight: 600; }
+.tables tbody th { font-weight: 400; }
+.tables .num { text-align: right; padding-right: 0; }
+.stages-table { margin-top: 1.25rem; max-width: 75ch; }
+.stages { border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+.stages li { border: 0; padding: 0.35rem 0; }
+.prose p + p { margin-top: 0.75rem; }
+
+/* ---------- footer ---------- */
+.footer { max-width: 1240px; margin: 0 auto; border-top: 2px solid var(--ink); padding: 1.5rem var(--m) 1.5rem; font-size: var(--small); color: var(--muted); }
+.footer-columns { display: grid; grid-template-columns: 1fr 1.4fr 2fr; gap: 2rem; }
+.footer-columns > div { display: grid; gap: 0.4rem; align-content: start; }
+.footer .first { color: var(--ink); font-weight: 600; }
+.legal { margin-top: 1.5rem; color: var(--ink); }
+
+/* ---------- narrower screens ---------- */
+@media (max-width: 64rem) {
+  .intro { grid-template-columns: minmax(0, 1fr); }
+  #samples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .render, .explain, .tables, .footer-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 47.99rem) {
+  .topbar { gap: 0.4rem 0.75rem; }
+  .topbar nav { margin-left: 0; width: 100%; }
+  .topbar nav ul { gap: 1rem; font-size: var(--small); }
+  h1 { font-size: 1.25rem; }
+  #samples { grid-template-columns: minmax(0, 1fr); }
+  #run-row { flex-direction: column; align-items: stretch; width: 100%; }
+}
