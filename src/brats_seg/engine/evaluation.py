@@ -150,9 +150,11 @@ def check_teacher(
 
     if todo:
         model = load_teacher(open_checkpoint(fetch_archive(files, out_root))).to(device)
-        transform = deterministic()
+        # One transform per case: MONAI's reader keeps state while reading, so threads must not share one.
         samples = prefetch(
-            lambda case: transform({"image": case.images, "label": case.label}), todo, CASES_AHEAD
+            lambda case: deterministic()({"image": case.images, "label": case.label}),
+            todo,
+            CASES_AHEAD,
         )
         start = time.monotonic()
         for done, (case, sample) in enumerate(zip(todo, samples, strict=True), 1):
