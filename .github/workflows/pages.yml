@@ -16,7 +16,7 @@ env:
   # The sample case's scans and its explanation maps: raw and derived volumes, kept out of git.
   SAMPLE_RELEASE: demo-sample-v1
   SAMPLE_ASSET: demo-sample.tar.gz
-  SAMPLE_SHA256: 505e59d18b4f2e4a1dabb0de04402ef19821222a7de6a303313961ee84584f9a
+  SAMPLE_SHA256: dcaf0b296469465c549f63d4eac266729bd77cd1b657178318e78a704dee35a6
 jobs:
   build:
     runs-on: ubuntu-latest

@@ -179,26 +179,22 @@ function setUpExplanations() {
   for (const [region, summary] of Object.entries(explanation.regions)) {
     const group = document.createElement("optgroup");
     group.label = region;
-    group.append(...models.channels.map((c) =>
-      new Option(`${region}: integrated gradients, ${SCAN_NAMES[c]}`, `ig-${region}-${c}`)));
     group.append(new Option(`${region}: Grad-CAM`, `gradcam-${region}`));
     select.append(group);
     summary.region = region;
   }
   const rows = Object.values(explanation.regions).map((s) => [
-    s.region, String(s.predicted_voxels), s.completeness_gap.toFixed(3),
-    s.rank_correlation_randomised.integrated_gradients.toFixed(2),
-    s.rank_correlation_randomised.grad_cam.toFixed(2),
+    s.region, String(s.predicted_voxels), s.rank_correlation_randomised.grad_cam.toFixed(2),
   ]);
   $("explain-summary").replaceChildren(table(
-    ["Region", "Predicted voxels in window", "Completeness gap",
-      "Integrated gradients: correlation after randomising", "Grad-CAM: correlation after randomising"],
+    ["Region", "Predicted voxels in window", "Grad-CAM: correlation after randomising"],
     rows));
-  $("sanity").textContent = explanation.sanity_passed
-    ? `Every map changed when the weights were randomised (rank correlation below ${explanation.max_rank_correlation}).`
-    : `Not every map changed enough when the weights were randomised (limit: rank correlation below `
+  const passed = Object.values(explanation.regions)
+    .every((s) => s.rank_correlation_randomised.grad_cam < explanation.max_rank_correlation);
+  $("sanity").textContent = passed
+    ? `Every Grad-CAM map changed when the weights were randomised (rank correlation below ${explanation.max_rank_correlation}).`
+    : `Not every Grad-CAM map changed enough when the weights were randomised (limit: rank correlation below `
       + `${explanation.max_rank_correlation}). Read those maps with extra caution.`;
-  $("steps").textContent = explanation.steps;
 }
 
 $("sample").onclick = runSample;

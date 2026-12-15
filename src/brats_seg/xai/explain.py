@@ -15,7 +15,7 @@ from scipy import stats
 
 from brats_seg.config import ExplanationSettings, Protocol
 from brats_seg.data.dataset import Case
-from brats_seg.data.inspection import REGIONS, SCANS
+from brats_seg.data.inspection import REGIONS
 from brats_seg.engine.checkpoint import file_sha256, load_student
 from brats_seg.export.parity import load_case, segmenter
 from brats_seg.models.student import build_student
@@ -94,11 +94,7 @@ def explain_case(
     like = nib.load(Case(folder, fold=0).images[0])
     regions: dict[str, Any] = {}
     for region, (attribution, cam, gap) in trained.items():
-        positive = attribution.clamp_min(0).numpy()
-        scale = float(np.percentile(positive[positive > 0], settings.percentile))
-        for c, scan in enumerate(SCANS):
-            shown = np.round(np.clip(positive[c] / scale, 0, 1) * 255).astype(np.uint8)
-            _save(out / f"ig-{region}-{scan}.nii.gz", shown, start, like)
+        # Integrated gradients failed the randomisation check, so only their scores are kept.
         _save(
             out / f"gradcam-{region}.nii.gz",
             np.round(cam.numpy() * 255).astype(np.uint8),
@@ -109,7 +105,6 @@ def explain_case(
         regions[region] = {
             "predicted_voxels": int(in_window[list(REGIONS).index(region)].sum()),
             "completeness_gap": gap,
-            "scale_255": scale,
             "rank_correlation_randomised": {
                 "integrated_gradients": _spearman(attribution.abs(), random_attribution.abs()),
                 "grad_cam": _spearman(cam, random_cam),
@@ -127,7 +122,6 @@ def explain_case(
         "window_start": start,
         "roi": protocol.roi,
         "steps": settings.steps,
-        "percentile": settings.percentile,
         "max_rank_correlation": settings.max_rank_correlation,
         "sanity_passed": passed,
         "regions": regions,

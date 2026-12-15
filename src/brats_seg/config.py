@@ -171,12 +171,11 @@ class ExportConfig:
 @dataclass(frozen=True)
 class ExplanationSettings:
     """`max_rank_correlation`: the sanity check fails if any map keeps at least this Spearman
-    correlation once the weights are randomised. `percentile` of the attributions maps to 255."""
+    correlation once the weights are randomised."""
 
     steps: int
     max_rank_correlation: float
     random_seed: int
-    percentile: float
 
 
 @dataclass(frozen=True)

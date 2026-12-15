@@ -118,15 +118,12 @@ region is measured. 5 passes of the model.</span></p>
 
 <div id="explain" hidden>
   <p>Precomputed for the sample case only, because the browser model has no gradients:
-  integrated gradients (<span id="steps"></span> steps, baseline zero, each scan's brain average)
-  per region and scan, and Grad-CAM at the deepest decoder level, on the same window. Each map
+  Grad-CAM at the deepest decoder level, on the same window. Each map
   explains the sum of one region's scores over the voxels predicted as that region; brighter
   means a larger contribution that raised it.</p>
   <label>Map: <select id="map"><option value="">none</option></select></label>
   <div id="explain-summary"></div>
-  <p class="muted">Completeness gap: how far the integrated gradients miss the change in score
-  they should add up to, as a fraction of it; far from 0 means the maps are rough. Correlation
-  after randomising: rank correlation between each map and the same map from a network with
+  <p class="muted">Correlation after randomising: rank correlation between each map and the same map from a network with
   random weights; a map that barely changes reflects the input more than the model.</p>
   <p id="sanity"></p>
 </div>

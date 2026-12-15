@@ -45,8 +45,7 @@ def _write_inputs(tmp_path: Path, random_seed: int) -> list[str]:
     configs = tmp_path / "configs"
     configs.mkdir()
     (configs / "explain.yaml").write_text(
-        "explain: {steps: 4, max_rank_correlation: 0.5, "
-        f"random_seed: {random_seed}, percentile: 99.0}}\n"
+        f"explain: {{steps: 4, max_rank_correlation: 0.5, random_seed: {random_seed}}}\n"
     )
     return [
         "explain",
@@ -63,7 +62,8 @@ def test_explain_writes_maps_on_the_case_grid(tmp_path: Path) -> None:
     assert set(summary["regions"]) == {"TC", "WT", "ET"}
     for region in summary["regions"].values():
         assert region["rank_correlation_randomised"]["grad_cam"] < 0.5
-    for name in ("ig-ET-t1c", "gradcam-TC"):
+    assert not list((tmp_path / "out").glob("ig-*"))
+    for name in ("gradcam-TC",):
         volume = nib.load(tmp_path / "out" / f"{name}.nii.gz")
         assert volume.shape == synthetic.SHAPE and volume.get_data_dtype() == "uint8"
         assert 0 < volume.get_fdata().max() <= 255
