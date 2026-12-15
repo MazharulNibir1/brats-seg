@@ -1,0 +1,61 @@
+// Web Worker that segments four scans with the exported student. Start it with
+// new Worker(new URL("./inference.js", import.meta.url), { type: "module" }).
+//
+// Messages in, each answered with {type: "error", message} if it fails:
+//   {type: "load", models: student.json, folder, backend?, precision?}
+//       backend "webgpu" or "wasm", default WebGPU when available, else WASM.
+//       precision "fp16" or "fp32", default fp16 on WebGPU with shader-f16, else fp32.
+//       Answer: {type: "ready", backend, precision, ms}
+//   {type: "segment", scans: four Float32Array in the order models.channels, dims}
+//       Scans are normalised here, in place. Answers: {type: "progress", done, total} per
+//       window, then {type: "done", mask, windows, ms}; mask as in sliding_window.js.
+
+// The file the package export "onnxruntime-web/webgpu" points to; workers cannot use import maps.
+import * as ort from "../node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs";
+import { normalise, segment } from "./sliding_window.js";
+
+let session, settings;
+
+async function pickBackend(backend, precision) {
+  const adapter = backend === "wasm" ? null : await navigator.gpu?.requestAdapter();
+  if (backend === "webgpu" && !adapter) throw new Error("WebGPU is not available");
+  const chosen = adapter ? "webgpu" : "wasm";
+  return [chosen, precision ?? (adapter?.features.has("shader-f16") ? "fp16" : "fp32")];
+}
+
+async function load({ models, folder, backend, precision }) {
+  const start = performance.now();
+  const [chosen, bits] = await pickBackend(backend, precision);
+  const url = new URL(models.models[bits].file, folder);
+  try {
+    session = await ort.InferenceSession.create(url.href, { executionProviders: [chosen] });
+  } catch (error) {
+    if (chosen === "wasm" || backend === "webgpu") throw error;
+    return load({ models, folder, backend: "wasm", precision }); // WebGPU failed: fall back
+  }
+  settings = models;
+  return { type: "ready", backend: chosen, precision: bits, ms: performance.now() - start };
+}
+
+async function run({ scans, dims }) {
+  const start = performance.now();
+  const { roi, overlap, threshold, blending, input_shape: shape } = settings;
+  if (blending !== "constant") throw new Error(`blending ${blending} is not supported`);
+  scans.forEach(normalise);
+  const window = async (data) => {
+    const output = await session.run({ image: new ort.Tensor("float32", data, shape) });
+    return output.logits.data;
+  };
+  const onWindow = (done, total) => postMessage({ type: "progress", done, total });
+  const { mask, windows } = await segment(scans, dims, window, { roi, overlap, threshold, onWindow });
+  return { type: "done", mask, windows, ms: performance.now() - start };
+}
+
+onmessage = async ({ data }) => {
+  try {
+    const answer = await { load, segment: run }[data.type](data);
+    postMessage(answer, answer.mask ? [answer.mask.buffer] : []);
+  } catch (error) {
+    postMessage({ type: "error", message: String(error?.message ?? error) });
+  }
+};
