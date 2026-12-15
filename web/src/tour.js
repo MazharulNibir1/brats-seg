@@ -38,12 +38,14 @@ function go(to) {
   target()?.classList.remove("tour-target");
   step = to;
   const [selector, heading, words] = STEPS[step];
-  count.textContent = `${step + 1} of ${STEPS.length}`;
+  const element = document.querySelector(selector);
+  // A page can name the part a card points at, such as a figure panel (data-tour-ref).
+  const ref = element.dataset.tourRef;
+  count.textContent = `${step + 1} of ${STEPS.length}${ref ? `, ${ref}` : ""}`;
   title.textContent = heading;
   text.textContent = words;
   back.disabled = step === 0;
   next.textContent = step === STEPS.length - 1 ? "Finish" : "Next";
-  const element = document.querySelector(selector);
   element.classList.add("tour-target");
   element.scrollIntoView({ behavior: smooth, block: "start" });
   card.hidden = false;

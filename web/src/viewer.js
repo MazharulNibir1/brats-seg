@@ -31,6 +31,39 @@ export function tumourCentre(mask, dims) {
   return count ? sum.map((s) => Math.round(s / count)) : null;
 }
 
+/** Region volumes in ml from mask bits and the voxel spacing in mm. */
+export function regionVolumes(mask, spacing) {
+  const counts = { TC: 0, WT: 0, ET: 0 };
+  for (const bits of mask) {
+    if (bits & 1) counts.TC++;
+    if (bits & 2) counts.WT++;
+    if (bits & 4) counts.ET++;
+  }
+  const ml = spacing.reduce((a, b) => a * b) / 1000;
+  return Object.fromEntries(Object.entries(counts).map(([name, n]) => [name, n * ml]));
+}
+
+/** Canvas fractions [left, top, width, height] of the axial, coronal and sagittal tiles at one
+ * scale: in a row on one baseline, or in a column on one left edge, centred in the canvas.
+ * `size`: the volume's [x, y, z] extent in mm. */
+export function oneScaleLayout(width, height, [x, y, z], row) {
+  const tiles = [[x, y], [x, z], [y, z]];
+  const along = row ? 0 : 1; // the axis the tiles follow each other on
+  const total = tiles.reduce((sum, tile) => sum + tile[along], 0);
+  const across = Math.max(...tiles.map((tile) => tile[1 - along]));
+  const canvas = [width, height];
+  const scale = Math.min(canvas[along] / total, canvas[1 - along] / across);
+  let at = (canvas[along] - total * scale) / 2;
+  const edge = (canvas[1 - along] - across * scale) / 2;
+  return tiles.map(([w, h]) => {
+    const box = row
+      ? [at, edge + (across - h) * scale, w * scale, h * scale] // bottoms on the baseline
+      : [edge, at, w * scale, h * scale];
+    at += (row ? w : h) * scale;
+    return [box[0] / width, box[1] / height, box[2] / width, box[3] / height];
+  });
+}
+
 const PLANES = [SLICE_TYPE.AXIAL, SLICE_TYPE.CORONAL, SLICE_TYPE.SAGITTAL];
 
 export class Viewer {
@@ -49,13 +82,16 @@ export class Viewer {
     this.labels = this.map = this.wanted = this.regions = null;
   }
 
-  /** The three planes in a row, or in a column when the canvas is taller than wide. */
+  /** The three planes in a row, or in a column when the canvas is taller than wide. Pages with
+   * body class one-scale draw them at one scale on one baseline (oneScaleLayout). */
   layOut() {
     const { width, height } = this.nv.canvas;
     const row = width >= height;
-    this.nv.setCustomLayout(PLANES.map((sliceType, i) => ({
-      sliceType, position: row ? [i / 3, 0, 1 / 3, 1] : [0, i / 3, 1, 1 / 3],
-    })));
+    const volume = this.nv.volumes[0];
+    const positions = volume && document.body.classList.contains("one-scale")
+      ? oneScaleLayout(width, height, [1, 2, 3].map((i) => volume.dimsRAS[i] * volume.pixDimsRAS[i]), row)
+      : PLANES.map((_, i) => (row ? [i / 3, 0, 1 / 3, 1] : [0, i / 3, 1, 1 / 3]));
+    this.nv.setCustomLayout(PLANES.map((sliceType, i) => ({ sliceType, position: positions[i] })));
     this.nv.drawScene();
   }
 
@@ -69,6 +105,7 @@ export class Viewer {
     this.labels.setColormapLabel(this.colours());
     if (this.regions) this.labels.img.set(this.regions);
     this.nv.addVolume(this.labels);
+    if (this.mode === "slices") this.layOut();
     this.map = null;
     if (this.wanted) await this.showMap(this.wanted);
   }

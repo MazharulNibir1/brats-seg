@@ -6,6 +6,8 @@ import { REGIONS, Viewer, tumourCentre } from "./viewer.js";
 
 const SCAN_NAMES = { t2f: "FLAIR", t1c: "T1 with contrast", t1n: "T1", t2w: "T2" };
 const UPLOAD_SCAN = "t1c"; // the background for the user's own scans
+// Only the fp16 file is published; WebAssembly runs it too (reports/design.md, section 4).
+const PRECISION = "fp16";
 // BraTS labels to mask bits (1 TC, 2 WT, 4 ET): 1 necrosis, 2 oedema, 3 enhancing tumour.
 const LABEL_BITS = [0, 0b011, 0b010, 0b111];
 
@@ -62,8 +64,7 @@ async function start() {
   ({ samples } = await (await fetchOk("samples/samples.json")).json());
   listSamples();
   const folder = new URL("models/", location.href).href;
-  // Only the fp16 file is published; WebAssembly runs it too (reports/design.md, section 4).
-  const ready = await ask({ type: "load", models, folder, precision: "fp16" });
+  const ready = await ask({ type: "load", models, folder, precision: PRECISION });
   backend = ready.backend === "webgpu" ? "WebGPU (graphics card)" : "WebAssembly (CPU)";
   const threads = ready.backend === "wasm" && !crossOriginIsolated ? ", one thread" : "";
   $("backend").textContent = `${backend}${threads}`;
@@ -88,11 +89,22 @@ function listSamples() {
   showPosters();
 }
 
-/** Until a case is segmented, the slice views show the chosen case's own pictures. */
+/** Until a case is segmented, the slice views show the chosen case's own pictures. They are
+ * drawn at one scale (render_slices.py), so their sizes go to CSS to keep it: --w per picture,
+ * the row's total width and tallest height, the column's widest width and total height. */
 function showPosters() {
   const { case: name, scan } = selected();
   const planes = ["axial", "coronal", "sagittal"];
-  $("posters").querySelectorAll("img").forEach((img, i) => { img.src = `samples/slices/${name}/${scan}-${planes[i]}.webp`; });
+  const pictures = [...$("posters").querySelectorAll("img")];
+  pictures.forEach((img, i) => { img.src = `samples/slices/${name}/${scan}-${planes[i]}.webp`; });
+  Promise.all(pictures.map((img) => img.decode())).then(() => {
+    const widths = pictures.map((img) => img.naturalWidth);
+    const heights = pictures.map((img) => img.naturalHeight);
+    const sum = (values) => values.reduce((a, b) => a + b);
+    pictures.forEach((img, i) => img.style.setProperty("--w", widths[i]));
+    Object.entries({ "--wsum": sum(widths), "--hmax": Math.max(...heights), "--wmax": Math.max(...widths), "--hsum": sum(heights) })
+      .forEach(([property, value]) => $("posters").style.setProperty(property, value));
+  }).catch(() => {}); // another case was chosen before these loaded
 }
 
 /** Show `scan` of the current case behind the regions, in both views, and tick its control. */
@@ -135,6 +147,11 @@ async function runCase(buffers, truth, sample) {
     current.truth = truth && (await readNifti(truth)).data.map((label) => LABEL_BITS[label]);
     status(`Segmented in ${seconds(result.ms)} (${result.windows} windows of 128³) on ${backend}; `
       + `${seconds(performance.now() - begin)} including reading the files.`);
+    // For page modules that print the result (readout.js) or draw around the slices (plate.js).
+    document.dispatchEvent(new CustomEvent("segmented", { detail: {
+      name: sample?.case ?? "your scans", mask: result.mask, spacing: scans[0].spacing, ms: result.ms,
+      backend, precision: PRECISION, sha256: models.models[PRECISION].sha256, slices,
+    } }));
     await showExplanation(sample);
   } catch (error) {
     current = null;
