@@ -1,0 +1,43 @@
+NOTICE
+
+This project includes or adapts work from the following sources.
+
+1. BraTS 2023 data (sample cases and model weights derived from it)
+   Licence: CC BY-NC 4.0, non-commercial use only.
+   https://creativecommons.org/licenses/by-nc/4.0/
+   Data used in this publication were obtained as part of the Brain Tumor
+   Segmentation (BraTS) Challenge project through Synapse ID: syn51156910.
+   The sample cases are shared unchanged. Citations are listed in README.md.
+
+2. MONAI SwinUNETR BraTS 2021 fold-0 checkpoint (teacher, not redistributed)
+   https://github.com/Project-MONAI/MONAI-extra-test-data (Apache-2.0)
+
+3. SwinSSM, commit fd6dd6065dba19fc2e7345d98cb11b9d63e6da71
+   https://github.com/Yok4ai/SwinSSM
+   Some modules started from this code and were rewritten (see reports/design.md).
+
+   MIT License
+   
+   Copyright (c) 2026 Imroz Eshan
+   
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+   
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+   
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+4. The demo site bundles NiiVue (BSD-2-Clause), ONNX Runtime Web (MIT) and
+   coi-serviceworker (MIT); their notices ship with the site
+   (web/THIRD_PARTY_NOTICES.txt and coi-serviceworker.LICENSE).

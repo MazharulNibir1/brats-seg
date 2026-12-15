@@ -23,3 +23,4 @@ runs/
 /web/node_modules/
 # The sample case is a raw volume: Pages fetches it from a release (pages.yml).
 /web/samples/BraTS-*
+/.taste-skill/
