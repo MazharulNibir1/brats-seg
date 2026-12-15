@@ -1,0 +1,748 @@
+{
+ "cases": 251,
+ "patients": 246,
+ "patients_with_several_scans": 5,
+ "groups": {
+  "teacher_saw_patient": 44,
+  "other_patients": 207
+ },
+ "seeds": [
+  0
+ ],
+ "gpus": [
+  "NVIDIA A100 80GB PCIe"
+ ],
+ "parameters": {
+  "teacher": 62191941,
+  "baseline/0": 4702227,
+  "distill/0": 4702227
+ },
+ "teacher_reproduction": {
+  "teacher_check_mean_dice": 0.8864962458610535,
+  "mean_dice": 0.8864948153495789,
+  "difference": -1.430511474609375e-06,
+  "largest_case_difference": 0.0005642175674438477,
+  "passed": true
+ },
+ "models": {
+  "teacher": {
+   "all": {
+    "TC": {
+     "dice_mean": 0.8835491337201213,
+     "dice_median": 0.9506962895393372,
+     "dice_skip_empty_mean": 0.8906459139106444,
+     "hd95_mean": 10.198658510033352,
+     "hd95_median": 2.0,
+     "absent": 2,
+     "false_alarms": 2,
+     "misses": 1
+    },
+    "WT": {
+     "dice_mean": 0.9139242150869028,
+     "dice_median": 0.9362719655036926,
+     "dice_skip_empty_mean": 0.9139242150869028,
+     "hd95_mean": 9.753307883483005,
+     "hd95_median": 3.605551242828369,
+     "absent": 0,
+     "false_alarms": 0,
+     "misses": 0
+    },
+    "ET": {
+     "dice_mean": 0.8384620241739182,
+     "dice_median": 0.9120771884918213,
+     "dice_skip_empty_mean": 0.8549141553781775,
+     "hd95_mean": 13.360301788584644,
+     "hd95_median": 1.4142135381698608,
+     "absent": 6,
+     "false_alarms": 5,
+     "misses": 1
+    },
+    "mean": {
+     "dice_mean": 0.8786451243269807,
+     "dice_median": 0.9295156796773275,
+     "dice_skip_empty_mean": 0.8864947614585749,
+     "hd95_mean": 11.104089394033668,
+     "hd95_median": 2.8864595890045166
+    }
+   },
+   "teacher_saw_patient": {
+    "TC": {
+     "dice_mean": 0.8706778717989271,
+     "dice_median": 0.9606897830963135,
+     "dice_skip_empty_mean": 0.8909261943989022,
+     "hd95_mean": 13.96067202091217,
+     "hd95_median": 1.4142135381698608,
+     "absent": 1,
+     "false_alarms": 1,
+     "misses": 0
+    },
+    "WT": {
+     "dice_mean": 0.918849301609126,
+     "dice_median": 0.9355527758598328,
+     "dice_skip_empty_mean": 0.918849301609126,
+     "hd95_mean": 7.022790377790278,
+     "hd95_median": 3.081138849258423,
+     "absent": 0,
+     "false_alarms": 0,
+     "misses": 0
+    },
+    "ET": {
+     "dice_mean": 0.8143829454413869,
+     "dice_median": 0.9126434922218323,
+     "dice_skip_empty_mean": 0.8333220837074656,
+     "hd95_mean": 14.029753143137151,
+     "hd95_median": 1.4142135381698608,
+     "absent": 1,
+     "false_alarms": 1,
+     "misses": 0
+    },
+    "mean": {
+     "dice_mean": 0.86797003961648,
+     "dice_median": 0.9335719247659047,
+     "dice_skip_empty_mean": 0.8810325265718313,
+     "hd95_mean": 11.671071847279867,
+     "hd95_median": 2.526425302028656
+    }
+   },
+   "other_patients": {
+    "TC": {
+     "dice_mean": 0.8862850541284911,
+     "dice_median": 0.9488548040390015,
+     "dice_skip_empty_mean": 0.8905874087601828,
+     "hd95_mean": 9.399003464242686,
+     "hd95_median": 2.0,
+     "absent": 1,
+     "false_alarms": 1,
+     "misses": 1
+    },
+    "WT": {
+     "dice_mean": 0.9128773367923239,
+     "dice_median": 0.9367591738700867,
+     "dice_skip_empty_mean": 0.9128773367923239,
+     "hd95_mean": 10.333707739765517,
+     "hd95_median": 4.123105525970459,
+     "absent": 0,
+     "false_alarms": 0,
+     "misses": 0
+    },
+    "ET": {
+     "dice_mean": 0.8435802824552292,
+     "dice_median": 0.9108695387840271,
+     "dice_skip_empty_mean": 0.8595104874664973,
+     "hd95_mean": 13.218002949935803,
+     "hd95_median": 1.4142135381698608,
+     "absent": 5,
+     "false_alarms": 4,
+     "misses": 1
+    },
+    "mean": {
+     "dice_mean": 0.8809142244586814,
+     "dice_median": 0.9289963642756144,
+     "dice_skip_empty_mean": 0.8876584110063347,
+     "hd95_mean": 10.983571384648002,
+     "hd95_median": 3.077183802922567
+    }
+   }
+  },
+  "baseline/0": {
+   "all": {
+    "TC": {
+     "dice_mean": 0.9053919512288742,
+     "dice_median": 0.9605628252029419,
+     "dice_skip_empty_mean": 0.9086481114797085,
+     "hd95_mean": 7.395722655661078,
+     "hd95_median": 1.4142135381698608,
+     "absent": 2,
+     "false_alarms": 1,
+     "misses": 1
+    },
+    "WT": {
+     "dice_mean": 0.9262176671944766,
+     "dice_median": 0.9498668909072876,
+     "dice_skip_empty_mean": 0.9262176671944766,
+     "hd95_mean": 7.495057675942957,
+     "hd95_median": 2.4494898319244385,
+     "absent": 0,
+     "false_alarms": 0,
+     "misses": 1
+    },
+    "ET": {
+     "dice_mean": 0.8547395729790052,
+     "dice_median": 0.9223759770393372,
+     "dice_skip_empty_mean": 0.867508705378491,
+     "hd95_mean": 11.474264265531563,
+     "hd95_median": 1.4142135381698608,
+     "absent": 6,
+     "false_alarms": 4,
+     "misses": 1
+    },
+    "mean": {
+     "dice_mean": 0.895449730467452,
+     "dice_median": 0.9398685495058695,
+     "dice_skip_empty_mean": 0.9007914946842254,
+     "hd95_mean": 8.788348199045199,
+     "hd95_median": 2.0808801651000977
+    }
+   },
+   "teacher_saw_patient": {
+    "TC": {
+     "dice_mean": 0.8619381079280918,
+     "dice_median": 0.9676742851734161,
+     "dice_skip_empty_mean": 0.8819831802054893,
+     "hd95_mean": 21.989609333601866,
+     "hd95_median": 1.2071067690849304,
+     "absent": 1,
+     "false_alarms": 1,
+     "misses": 1
+    },
+    "WT": {
+     "dice_mean": 0.9111938530748541,
+     "dice_median": 0.9458742141723633,
+     "dice_skip_empty_mean": 0.9111938530748541,
+     "hd95_mean": 14.15350556102666,
+     "hd95_median": 2.6176215410232544,
+     "absent": 0,
+     "false_alarms": 0,
+     "misses": 1
+    },
+    "ET": {
+     "dice_mean": 0.8357367219234054,
+     "dice_median": 0.9302791059017181,
+     "dice_skip_empty_mean": 0.8319166456890661,
+     "hd95_mean": 13.872323429042643,
+     "hd95_median": 1.4142135381698608,
+     "absent": 1,
+     "false_alarms": 0,
+     "misses": 1
+    },
+    "mean": {
+     "dice_mean": 0.8696228943087838,
+     "dice_median": 0.9462165832519531,
+     "dice_skip_empty_mean": 0.8750312263231365,
+     "hd95_mean": 16.671812774557054,
+     "hd95_median": 2.0609576900800066
+    }
+   },
+   "other_patients": {
+    "TC": {
+     "dice_mean": 0.9146285169546443,
+     "dice_median": 0.9557461142539978,
+     "dice_skip_empty_mean": 0.9142140922796669,
+     "hd95_mean": 4.293640463248543,
+     "hd95_median": 1.4142135381698608,
+     "absent": 1,
+     "false_alarms": 0,
+     "misses": 0
+    },
+    "WT": {
+     "dice_mean": 0.9294111349300486,
+     "dice_median": 0.9502338171005249,
+     "dice_skip_empty_mean": 0.9294111349300486,
+     "hd95_mean": 6.079735420176372,
+     "hd95_median": 2.4494898319244385,
+     "absent": 0,
+     "false_alarms": 0,
+     "misses": 0
+    },
+    "ET": {
+     "dice_mean": 0.8587788263434805,
+     "dice_median": 0.9201701283454895,
+     "dice_skip_empty_mean": 0.8750852329361409,
+     "hd95_mean": 10.964531882949498,
+     "hd95_median": 1.4142135381698608,
+     "absent": 5,
+     "false_alarms": 4,
+     "misses": 0
+    },
+    "mean": {
+     "dice_mean": 0.9009394927427244,
+     "dice_median": 0.9388728936513265,
+     "dice_skip_empty_mean": 0.9062368200486187,
+     "hd95_mean": 7.112635922124804,
+     "hd95_median": 2.0808801651000977
+    }
+   }
+  },
+  "distill/0": {
+   "all": {
+    "TC": {
+     "dice_mean": 0.9033157568855352,
+     "dice_median": 0.9572595953941345,
+     "dice_skip_empty_mean": 0.9065552408765837,
+     "hd95_mean": 8.67665023157796,
+     "hd95_median": 1.4142135381698608,
+     "absent": 2,
+     "false_alarms": 1,
+     "misses": 2
+    },
+    "WT": {
+     "dice_mean": 0.9268094604590025,
+     "dice_median": 0.9507337212562561,
+     "dice_skip_empty_mean": 0.9268094604590025,
+     "hd95_mean": 7.545772562938858,
+     "hd95_median": 2.4494898319244385,
+     "absent": 0,
+     "false_alarms": 0,
+     "misses": 1
+    },
+    "ET": {
+     "dice_mean": 0.8562602312916303,
+     "dice_median": 0.9235384464263916,
+     "dice_skip_empty_mean": 0.869066604302854,
+     "hd95_mean": 12.757073073273162,
+     "hd95_median": 1.4142135381698608,
+     "absent": 6,
+     "false_alarms": 4,
+     "misses": 2
+    },
+    "mean": {
+     "dice_mean": 0.895461816212056,
+     "dice_median": 0.938539961973826,
+     "dice_skip_empty_mean": 0.9008104352128133,
+     "hd95_mean": 9.659831955929993,
+     "hd95_median": 2.17910635471344
+    }
+   },
+   "teacher_saw_patient": {
+    "TC": {
+     "dice_mean": 0.8593898425725374,
+     "dice_median": 0.9669538736343384,
+     "dice_skip_empty_mean": 0.8793756528649219,
+     "hd95_mean": 21.751028800552543,
+     "hd95_median": 1.2071067690849304,
+     "absent": 1,
+     "false_alarms": 1,
+     "misses": 1
+    },
+    "WT": {
+     "dice_mean": 0.9139353998682715,
+     "dice_median": 0.9496061205863953,
+     "dice_skip_empty_mean": 0.9139353998682715,
+     "hd95_mean": 13.52793482487852,
+     "hd95_median": 2.4494898319244385,
+     "absent": 0,
+     "false_alarms": 0,
+     "misses": 1
+    },
+    "ET": {
+     "dice_mean": 0.8118045223368839,
+     "dice_median": 0.929212749004364,
+     "dice_skip_empty_mean": 0.8306836972749511,
+     "hd95_mean": 22.049172100695696,
+     "hd95_median": 1.4142135381698608,
+     "absent": 1,
+     "false_alarms": 1,
+     "misses": 1
+    },
+    "mean": {
+     "dice_mean": 0.8617099215925643,
+     "dice_median": 0.9487464527289073,
+     "dice_skip_empty_mean": 0.8746649166693815,
+     "hd95_mean": 19.109378575375587,
+     "hd95_median": 2.0371461510658264
+    }
+   },
+   "other_patients": {
+    "TC": {
+     "dice_mean": 0.9126526662081048,
+     "dice_median": 0.9555423855781555,
+     "dice_skip_empty_mean": 0.912228650024649,
+     "hd95_mean": 5.8975552700567935,
+     "hd95_median": 1.4142135381698608,
+     "absent": 1,
+     "false_alarms": 0,
+     "misses": 1
+    },
+    "WT": {
+     "dice_mean": 0.9295459757536506,
+     "dice_median": 0.9512356519699097,
+     "dice_skip_empty_mean": 0.9295459757536506,
+     "hd95_mean": 6.274201840594195,
+     "hd95_median": 2.4494898319244385,
+     "absent": 0,
+     "false_alarms": 0,
+     "misses": 0
+    },
+    "ET": {
+     "dice_mean": 0.8657097539680015,
+     "dice_median": 0.9195445775985718,
+     "dice_skip_empty_mean": 0.8772372231256254,
+     "hd95_mean": 10.781940912854845,
+     "hd95_median": 1.4142135381698608,
+     "absent": 5,
+     "false_alarms": 3,
+     "misses": 1
+    },
+    "mean": {
+     "dice_mean": 0.9026361319765857,
+     "dice_median": 0.9376660386721293,
+     "dice_skip_empty_mean": 0.906337282967975,
+     "hd95_mean": 7.651232674501944,
+     "hd95_median": 2.3570225636164346
+    }
+   }
+  }
+ },
+ "distilled_minus_baseline": {
+  "primary": {
+   "cases": 251,
+   "patients": 246,
+   "mean_difference": 1.2085744604013456e-05,
+   "ci_low": -0.004231525203575849,
+   "ci_high": 0.004284534217183908,
+   "wilcoxon_statistic": 14909.0,
+   "p_value": 0.49637596606265866
+  },
+  "secondary": {
+   "TC dice": {
+    "cases": 251,
+    "patients": 246,
+    "mean_difference": -0.0020761943433389245,
+    "ci_low": -0.006034829688600955,
+    "ci_high": 0.0012878143758130855,
+    "wilcoxon_statistic": 14656.0,
+    "p_value": 0.4892348950793992,
+    "p_holm": 1.0
+   },
+   "WT dice": {
+    "cases": 251,
+    "patients": 246,
+    "mean_difference": 0.00059179326452582,
+    "ci_low": -0.0013907438989384585,
+    "ci_high": 0.002686456126883178,
+    "wilcoxon_statistic": 15627.0,
+    "p_value": 0.9578426688107583,
+    "p_holm": 1.0
+   },
+   "ET dice": {
+    "cases": 251,
+    "patients": 246,
+    "mean_difference": 0.0015206583126251441,
+    "ci_low": -0.010313127879090903,
+    "ci_high": 0.013312068305129963,
+    "wilcoxon_statistic": 13036.0,
+    "p_value": 0.08367789169072906,
+    "p_holm": 0.5020673501443744
+   },
+   "TC hd95": {
+    "cases": 251,
+    "patients": 246,
+    "mean_difference": 1.280927575916883,
+    "ci_low": -0.3838113948357852,
+    "ci_high": 4.3290244292520335,
+    "wilcoxon_statistic": 2456.0,
+    "p_value": 0.3742253655797002,
+    "p_holm": 1.0
+   },
+   "WT hd95": {
+    "cases": 251,
+    "patients": 246,
+    "mean_difference": 0.050714886995900675,
+    "ci_low": -0.5168672184718998,
+    "ci_high": 0.5521382377651556,
+    "wilcoxon_statistic": 6924.5,
+    "p_value": 0.9922804164730995,
+    "p_holm": 1.0
+   },
+   "ET hd95": {
+    "cases": 251,
+    "patients": 246,
+    "mean_difference": 1.2828088077415982,
+    "ci_low": -3.287587131012516,
+    "ci_high": 6.831775833615939,
+    "wilcoxon_statistic": 2031.5,
+    "p_value": 0.6754280017006689,
+    "p_holm": 1.0
+   }
+  },
+  "per_patient": {
+   "cases": 246,
+   "patients": 246,
+   "mean_difference": 2.1082163614228488e-05,
+   "ci_low": -0.004315431201502398,
+   "ci_high": 0.004386715537667788,
+   "wilcoxon_statistic": 14219.0,
+   "p_value": 0.4447909554167738
+  },
+  "groups": {
+   "teacher_saw_patient": {
+    "cases": 44,
+    "patients": 44,
+    "mean_difference": -0.007912972716219498,
+    "ci_low": -0.024749227953284523,
+    "ci_high": 0.0017409586065420591,
+    "wilcoxon_statistic": 421.0,
+    "p_value": 0.5300710715421311
+   },
+   "other_patients": {
+    "cases": 207,
+    "patients": 202,
+    "mean_difference": 0.0016966392338611843,
+    "ci_low": -0.0017255623079189678,
+    "ci_high": 0.006154362662434964,
+    "wilcoxon_statistic": 10398.0,
+    "p_value": 0.6714376581091197
+   }
+  },
+  "per_seed": {
+   "0": {
+    "cases": 251,
+    "patients": 246,
+    "mean_difference": 1.2085744604013456e-05,
+    "ci_low": -0.004231525203575849,
+    "ci_high": 0.004284534217183908,
+    "wilcoxon_statistic": 14909.0,
+    "p_value": 0.49637596606265866
+   }
+  }
+ },
+ "note": "One seed per arm: the test covers these two trained models only. It cannot show whether distillation would win again on retraining, because training variation is not measured.",
+ "worst_cases": {
+  "teacher": [
+   {
+    "case": "BraTS-GLI-00331-000",
+    "mean_dice": 0.20924596581608057,
+    "dice": [
+     0.011377166025340557,
+     0.5589444637298584,
+     0.057416267693042755
+    ],
+    "hd95": [
+     18.788293838500977,
+     69.03404998779297,
+     10.995445251464844
+    ]
+   },
+   {
+    "case": "BraTS-GLI-00731-001",
+    "mean_dice": 0.26463274161020917,
+    "dice": [
+     0.0,
+     0.7938982248306274,
+     0.0
+    ],
+    "hd95": [
+     373.128662109375,
+     63.039669036865234,
+     373.128662109375
+    ]
+   },
+   {
+    "case": "BraTS-GLI-01486-000",
+    "mean_dice": 0.3126482789715131,
+    "dice": [
+     0.08843595534563065,
+     0.8495088815689087,
+     0.0
+    ],
+    "hd95": [
+     71.02816009521484,
+     55.04543685913086,
+     373.128662109375
+    ]
+   },
+   {
+    "case": "BraTS-GLI-00017-001",
+    "mean_dice": 0.31591594219207764,
+    "dice": [
+     0.0,
+     0.9477478265762329,
+     0.0
+    ],
+    "hd95": [
+     373.128662109375,
+     3.605551242828369,
+     373.128662109375
+    ]
+   },
+   {
+    "case": "BraTS-GLI-01666-000",
+    "mean_dice": 0.38493530948956806,
+    "dice": [
+     0.23970136046409607,
+     0.9151045680046082,
+     0.0
+    ],
+    "hd95": [
+     21.40093421936035,
+     6.4031243324279785,
+     373.128662109375
+    ]
+   }
+  ],
+  "baseline/0": [
+   {
+    "case": "BraTS-GLI-00753-001",
+    "mean_dice": 0.0,
+    "dice": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "hd95": [
+     373.128662109375,
+     373.128662109375,
+     373.128662109375
+    ]
+   },
+   {
+    "case": "BraTS-GLI-00731-001",
+    "mean_dice": 0.2687490563839674,
+    "dice": [
+     0.04371584579348564,
+     0.7440811395645142,
+     0.018450183793902397
+    ],
+    "hd95": [
+     5.74456262588501,
+     62.97420120239258,
+     8.282458305358887
+    ]
+   },
+   {
+    "case": "BraTS-GLI-00331-000",
+    "mean_dice": 0.31322067727645236,
+    "dice": [
+     0.07059427350759506,
+     0.5039883852005005,
+     0.3650793731212616
+    ],
+    "hd95": [
+     17.37814712524414,
+     11.401754379272461,
+     4.571531295776367
+    ]
+   },
+   {
+    "case": "BraTS-GLI-00540-001",
+    "mean_dice": 0.3647613475720088,
+    "dice": [
+     0.09001406282186508,
+     0.9141291379928589,
+     0.09014084190130234
+    ],
+    "hd95": [
+     27.0,
+     2.2360680103302,
+     27.0
+    ]
+   },
+   {
+    "case": "BraTS-GLI-01486-000",
+    "mean_dice": 0.5269416570663452,
+    "dice": [
+     0.6633244156837463,
+     0.9175005555152893,
+     0.0
+    ],
+    "hd95": [
+     22.939050674438477,
+     3.0,
+     373.128662109375
+    ]
+   }
+  ],
+  "distill/0": [
+   {
+    "case": "BraTS-GLI-00753-001",
+    "mean_dice": 0.0,
+    "dice": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "hd95": [
+     373.128662109375,
+     373.128662109375,
+     373.128662109375
+    ]
+   },
+   {
+    "case": "BraTS-GLI-00731-001",
+    "mean_dice": 0.263668954372406,
+    "dice": [
+     0.0,
+     0.791006863117218,
+     0.0
+    ],
+    "hd95": [
+     373.128662109375,
+     62.65780258178711,
+     373.128662109375
+    ]
+   },
+   {
+    "case": "BraTS-GLI-00017-001",
+    "mean_dice": 0.316911240418752,
+    "dice": [
+     0.0,
+     0.9507337212562561,
+     0.0
+    ],
+    "hd95": [
+     373.128662109375,
+     4.123105525970459,
+     373.128662109375
+    ]
+   },
+   {
+    "case": "BraTS-GLI-00540-001",
+    "mean_dice": 0.3700058360894521,
+    "dice": [
+     0.07728706300258636,
+     0.9113584160804749,
+     0.1213720291852951
+    ],
+    "hd95": [
+     14.0,
+     2.4494898319244385,
+     15.132745742797852
+    ]
+   },
+   {
+    "case": "BraTS-GLI-00331-000",
+    "mean_dice": 0.39656541123986244,
+    "dice": [
+     0.04880581423640251,
+     0.6470632553100586,
+     0.4938271641731262
+    ],
+    "hd95": [
+     17.029386520385742,
+     7.681145668029785,
+     3.1622776985168457
+    ]
+   }
+  ]
+ },
+ "settings": {
+  "test_cases_sha256": "0efaae32270d53906860e6c6312025e55ee361409a76ecc5ef0af1e6e5b99c3d",
+  "teacher": "swin_unetr",
+  "teacher_sha256": "47ba479743f9d5151654d1232d3e8d3aa68d7e9d68a837ef7b8c644329293d63",
+  "teacher_protocol": {
+   "roi": 128,
+   "overlap": 0.5,
+   "blending": "constant",
+   "threshold": 0.5,
+   "window_batch": 4
+  },
+  "teacher_precision": "fp32",
+  "student_protocol": {
+   "roi": 128,
+   "overlap": 0.5,
+   "blending": "constant",
+   "threshold": 0.5,
+   "window_batch": 4
+  },
+  "student_precision": "bf16-mixed",
+  "students_sha256": {
+   "baseline/0": "69e1e2d25ccdce14d1aa329cf0173422a08b7fce6d54cb2d7d61779d537e94fd",
+   "distill/0": "37e933212e1995fb8e1ce238157e7e41f83751b82655d70107a9431a5a3699d5"
+  },
+  "missing_hd95": 373.1286641361127,
+  "torch": "2.9.1",
+  "monai": "1.6.2",
+  "scipy": "1.18.1"
+ },
+ "alpha": 0.05
+}
