@@ -1,0 +1,63 @@
+# Build the demo site and publish it on GitHub Pages (reports/design.md, section 4).
+# Needs Settings > Pages > Source: GitHub Actions, and the release asset below.
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+env:
+  # The sample case's scans and its explanation maps: raw and derived volumes, kept out of git.
+  SAMPLE_RELEASE: demo-sample-v1
+  SAMPLE_ASSET: demo-sample.tar.gz
+  SAMPLE_SHA256: 505e59d18b4f2e4a1dabb0de04402ef19821222a7de6a303313961ee84584f9a
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: web
+      - name: Fetch the sample case and check it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$SAMPLE_RELEASE" --pattern "$SAMPLE_ASSET" --dir "$RUNNER_TEMP"
+          echo "$SAMPLE_SHA256  $RUNNER_TEMP/$SAMPLE_ASSET" | sha256sum --check
+      - name: Assemble the site from what the demo page loads
+        run: |
+          site=_site
+          ort=node_modules/onnxruntime-web
+          niivue=node_modules/@niivue/niivue
+          coi=node_modules/coi-serviceworker
+          mkdir -p $site/src $site/models $site/samples/explain $site/$ort/dist $site/$niivue/dist
+          cp web/index.html web/THIRD_PARTY_NOTICES.txt $site/
+          cp web/src/{main,viewer,nifti,sliding_window,inference}.js $site/src/
+          cp web/models/student.json web/models/student_fp16.onnx $site/models/
+          cp web/samples/explain/explain.json $site/samples/explain/
+          tar -xzf "$RUNNER_TEMP/$SAMPLE_ASSET" -C $site/samples
+          cp web/$ort/dist/{ort.webgpu.bundle.min.mjs,ort-wasm-simd-threaded.asyncify.wasm} $site/$ort/dist/
+          cp web/$niivue/dist/index.js $site/$niivue/dist/
+          cp web/$coi/coi-serviceworker.min.js $site/coi-serviceworker.js
+          cp web/$coi/LICENSE $site/coi-serviceworker.LICENSE
+          du -ah $site | sort -h | tail -20
+      - uses: actions/upload-pages-artifact@v3
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
