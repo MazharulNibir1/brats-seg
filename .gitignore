@@ -18,4 +18,6 @@ runs/
 /reports/stack.md
 /.claude/
 /web/models/*.onnx
+# The fp16 model is shipped to Pages (CC BY-NC 4.0).
+!/web/models/student_fp16.onnx
 /web/node_modules/
