@@ -13,10 +13,11 @@ concurrency:
   group: pages
   cancel-in-progress: false
 env:
-  # The sample case's scans and its explanation maps: raw and derived volumes, kept out of git.
-  SAMPLE_RELEASE: demo-sample-v1
-  SAMPLE_ASSET: demo-sample.tar.gz
-  SAMPLE_SHA256: dcaf0b296469465c549f63d4eac266729bd77cd1b657178318e78a704dee35a6
+  # The six sample cases' scans, their Grad-CAM maps and the page's MRI slice pictures: raw and
+  # derived BraTS data (CC BY-NC 4.0), kept out of git.
+  SAMPLES_RELEASE: demo-samples-v2
+  SAMPLES_ASSET: demo-samples.tar.gz
+  SAMPLES_SHA256: 174c3c8146dc567361eabdbaab5d8ae0bddd67a98311367e37ecd15519792f94
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,24 +29,24 @@ jobs:
           node-version: "22"
       - run: npm ci
         working-directory: web
-      - name: Fetch the sample case and check it
+      - name: Fetch the sample cases and check them
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$SAMPLE_RELEASE" --pattern "$SAMPLE_ASSET" --dir "$RUNNER_TEMP"
-          echo "$SAMPLE_SHA256  $RUNNER_TEMP/$SAMPLE_ASSET" | sha256sum --check
+          gh release download "$SAMPLES_RELEASE" --pattern "$SAMPLES_ASSET" --dir "$RUNNER_TEMP"
+          echo "$SAMPLES_SHA256  $RUNNER_TEMP/$SAMPLES_ASSET" | sha256sum --check
       - name: Assemble the site from what the demo page loads
         run: |
           site=_site
           ort=node_modules/onnxruntime-web
           niivue=node_modules/@niivue/niivue
           coi=node_modules/coi-serviceworker
-          mkdir -p $site/src $site/models $site/samples/explain $site/$ort/dist $site/$niivue/dist
-          cp web/index.html web/THIRD_PARTY_NOTICES.txt $site/
-          cp web/src/{main,viewer,nifti,sliding_window,inference}.js $site/src/
+          mkdir -p $site/src $site/models $site/samples $site/$ort/dist $site/$niivue/dist
+          cp -r web/index.html web/page.css web/THIRD_PARTY_NOTICES.txt web/fonts $site/
+          cp web/src/{main,viewer,page,tour,nifti,sliding_window,inference}.js $site/src/
           cp web/models/student.json web/models/student_fp16.onnx $site/models/
-          cp web/samples/explain/explain.json $site/samples/explain/
-          tar -xzf "$RUNNER_TEMP/$SAMPLE_ASSET" -C $site/samples
+          cp -r web/samples/samples.json web/samples/explain $site/samples/
+          tar -xzf "$RUNNER_TEMP/$SAMPLES_ASSET" -C $site/samples
           cp web/$ort/dist/{ort.webgpu.bundle.min.mjs,ort-wasm-simd-threaded.asyncify.wasm} $site/$ort/dist/
           cp web/$niivue/dist/index.js $site/$niivue/dist/
           cp web/$coi/coi-serviceworker.min.js $site/coi-serviceworker.js
