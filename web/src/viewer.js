@@ -89,13 +89,21 @@ export class Viewer {
   /** The three planes at one scale, in a row on one baseline, or in a column when the canvas is
    * taller than wide (oneScaleLayout); in even thirds until a scan is loaded. */
   layOut() {
-    const { width, height } = this.nv.canvas;
+    // The CSS size: the backing store can lag a resize, and only the shape matters here.
+    const { clientWidth: width, clientHeight: height } = this.nv.canvas;
+    if (!width || !height) return; // hidden or not laid out yet; the ResizeObserver calls again
     const row = width >= height;
     const volume = this.nv.volumes[0];
     const positions = volume
       ? oneScaleLayout(width, height, [1, 2, 3].map((i) => volume.dimsRAS[i] * volume.pixDimsRAS[i]), row)
       : PLANES.map((_, i) => (row ? [i / 3, 0, 1 / 3, 1] : [0, i / 3, 1, 1 / 3]));
-    this.nv.setCustomLayout(PLANES.map((sliceType, i) => ({ sliceType, position: positions[i] })));
+    try {
+      this.nv.setCustomLayout(PLANES.map((sliceType, i) => ({ sliceType, position: positions[i] })));
+    } catch (error) { // a layout NiiVue refuses must never stop a segmentation: use its own
+      console.warn(error);
+      this.nv.clearCustomLayout();
+      this.nv.setSliceType(SLICE_TYPE.MULTIPLANAR);
+    }
     this.nv.drawScene();
   }
 

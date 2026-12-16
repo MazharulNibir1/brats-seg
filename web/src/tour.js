@@ -75,7 +75,7 @@ function go(to) {
 function close() {
   step = -1;
   card.hidden = scrim.hidden = true;
-  localStorage.setItem(DONE, "1");
+  try { localStorage.setItem(DONE, "1"); } catch {} // storage can be blocked; the tour still works
   document.getElementById("tour-offer").hidden = true;
   opener?.focus();
 }
@@ -104,4 +104,4 @@ addEventListener("scroll", place, { passive: true });
 addEventListener("resize", place);
 new ResizeObserver(place).observe(document.body); // the page reflows, for example after a run
 for (const link of document.querySelectorAll("[data-tour-open]")) link.onclick = start;
-document.getElementById("tour-offer").hidden = localStorage.getItem(DONE) === "1";
+try { document.getElementById("tour-offer").hidden = localStorage.getItem(DONE) === "1"; } catch {}

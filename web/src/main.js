@@ -39,6 +39,8 @@ function ask(message, transfer = []) {
         $("progress").value = data.done;
       } else resolve(data);
     };
+    // A worker that dies (for example out of memory on a phone) sends no message: say so.
+    worker.onerror = (event) => reject(new Error(event.message || "the model stopped, probably out of memory on this device"));
     worker.postMessage(message, transfer);
   });
 }
@@ -291,8 +293,13 @@ $("truth").onchange = () => {
 for (const input of document.querySelectorAll("[name=scan]")) {
   input.onchange = async () => {
     busy(true);
-    await showBackground(input.value);
-    busy(false);
+    try {
+      await showBackground(input.value);
+    } catch (error) {
+      status(`Could not show that scan: ${error.message}`, true);
+    } finally {
+      busy(false);
+    }
   };
 }
 for (const { name } of REGIONS) {
