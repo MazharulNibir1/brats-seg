@@ -29,4 +29,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - run: npm ci  # viewer.js imports NiiVue
+        working-directory: web
       - run: node --test web/test/*.test.js
