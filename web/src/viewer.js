@@ -46,6 +46,8 @@ export function regionVolumes(mask, spacing) {
 /** Canvas fractions [left, top, width, height] of the axial, coronal and sagittal tiles at one
  * scale: in a row on one baseline, or in a column on one left edge, centred in the canvas.
  * `size`: the volume's [x, y, z] extent in mm. */
+const GAP = 1e-6;
+
 export function oneScaleLayout(width, height, [x, y, z], row) {
   const tiles = [[x, y], [x, z], [y, z]];
   const along = row ? 0 : 1; // the axis the tiles follow each other on
@@ -60,7 +62,9 @@ export function oneScaleLayout(width, height, [x, y, z], row) {
       ? [at, edge + (across - h) * scale, w * scale, h * scale] // bottoms on the baseline
       : [edge, at, w * scale, h * scale];
     at += (row ? w : h) * scale;
-    return [box[0] / width, box[1] / height, box[2] / width, box[3] / height];
+    // NiiVue refuses tiles that overlap at all; edge-to-edge tiles can, by rounding, on some
+    // canvas sizes. A gap of a millionth of the canvas cannot be seen.
+    return [box[0] / width, box[1] / height, box[2] / width - GAP, box[3] / height - GAP];
   });
 }
 
