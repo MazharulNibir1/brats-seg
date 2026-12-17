@@ -8,6 +8,7 @@ const SCAN_NAMES = { t2f: "FLAIR", t1c: "T1 with contrast", t1n: "T1", t2w: "T2"
 const UPLOAD_SCAN = "t1c"; // the background for the user's own scans
 // Only the fp16 file is published; WebAssembly runs it too (reports/design.md, section 4).
 const PRECISION = "fp16";
+const RESTORE_WAIT_MS = 5000; // for the browser to give a lost WebGL context back
 // BraTS labels to mask bits (1 TC, 2 WT, 4 ET): 1 necrosis, 2 oedema, 3 enhancing tumour.
 const LABEL_BITS = [0, 0b011, 0b010, 0b111];
 
@@ -190,12 +191,21 @@ async function runCase(buffers, truth, sample) {
       name: sample?.case ?? "your scans", mask: result.mask, spacing: scans[0].spacing, slices,
     } }));
     await showExplanation(sample);
+    setTimeout(reportLostViews, RESTORE_WAIT_MS, current);
   } catch (error) {
     current = null;
     status(`Could not segment these scans: ${explain(error)}`, true);
   } finally {
     busy(false);
   }
+}
+
+/** Viewer sets its views up again after the browser takes their WebGL context away. Say so if it
+ * has not come back for `shown`, the case that was on screen, rather than leave them black. */
+function reportLostViews(shown) {
+  if (current !== shown || !viewers.some((v) => v.lost)) return;
+  status(`${$("status").textContent} The views could not be drawn, because this browser ran out of graphics `
+    + "memory. The region volumes below do not depend on them. Reload the page to try again.");
 }
 
 /** The stage timings, from this run: the windows' share from when each finished, the preparation

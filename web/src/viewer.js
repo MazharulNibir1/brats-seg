@@ -68,6 +68,8 @@ export function oneScaleLayout(width, height, [x, y, z], row) {
   });
 }
 
+const MAX_RESTORES = 5; // per case, so a device that keeps taking the context back is left alone
+
 const PLANES = [SLICE_TYPE.AXIAL, SLICE_TYPE.CORONAL, SLICE_TYPE.SAGITTAL];
 
 export class Viewer {
@@ -82,8 +84,30 @@ export class Viewer {
       if (mode === "3d") this.nv.setSliceType(SLICE_TYPE.RENDER);
       else new ResizeObserver(() => this.layOut()).observe(canvas);
     });
+    // Phones take WebGL contexts back when graphics memory is short, as while the model runs.
+    // The canvas then stays black, because NiiVue does not set itself up again: do it here.
+    // Without preventDefault the browser never gives the context back.
+    this.restores = 0;
+    canvas.addEventListener("webglcontextlost", (event) => {
+      if (this.restores++ < MAX_RESTORES) event.preventDefault();
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      this.ready = this.ready.then(() => this.restore()).catch((error) => console.error(error));
+    });
     this.hidden = new Set();
     this.labels = this.map = this.wanted = this.regions = null;
+  }
+
+  /** Build NiiVue's shaders and textures again in the context the browser gave back; init() also
+   * uploads the volumes, which are still in memory, and draws. */
+  async restore() {
+    await this.nv.init();
+    if (this.mode === "slices") this.layOut();
+  }
+
+  /** True while the browser has taken the WebGL context away, so nothing can be drawn. */
+  get lost() {
+    return this.nv.gl?.isContextLost() ?? false;
   }
 
   /** The three planes at one scale, in a row on one baseline, or in a column when the canvas is
@@ -132,6 +156,7 @@ export class Viewer {
   /** Forget the last case's regions and map before a new one is shown. */
   clear() {
     this.regions = this.wanted = null;
+    this.restores = 0;
   }
 
   /** Move the crosshair to voxel [x, y, z] of the scan's file grid. */
