@@ -3,7 +3,8 @@
 //
 // Messages in, each answered with {type: "error", message} if it fails:
 //   {type: "load", models: student.json, folder, backend?, precision?}
-//       backend "webgpu" or "wasm", default WebGPU when available, else WASM.
+//       backend "webgpu" or "wasm", default WebGPU when available, else WASM. A WebGPU without
+//       shader-f16 cannot run an fp16 model, so asking for fp16 there gives WASM.
 //       precision "fp16" or "fp32", default fp16 on WebGPU with shader-f16, else fp32.
 //       Answer: {type: "ready", backend, precision, ms}
 //   {type: "segment", scans: four Float32Array in the order models.channels, dims}
@@ -14,15 +15,19 @@
 
 // The file the package export "onnxruntime-web/webgpu" points to; workers cannot use import maps.
 import * as ort from "../node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs";
+import { installShaderFix } from "./shader_fix.js";
 import { normalise, occlusion, segment } from "./sliding_window.js";
+
+installShaderFix();
 
 let session, settings, last; // last: the normalised scans of the last case, for occlusion
 
 async function pickBackend(backend, precision) {
   const adapter = backend === "wasm" ? null : await navigator.gpu?.requestAdapter();
   if (backend === "webgpu" && !adapter) throw new Error("WebGPU is not available");
-  const chosen = adapter ? "webgpu" : "wasm";
-  return [chosen, precision ?? (adapter?.features.has("shader-f16") ? "fp16" : "fp32")];
+  const half = adapter?.features.has("shader-f16");
+  if (precision === "fp16" && !half && backend !== "webgpu") return ["wasm", precision];
+  return [adapter ? "webgpu" : "wasm", precision ?? (half ? "fp16" : "fp32")];
 }
 
 async function load({ models, folder, backend, precision }) {

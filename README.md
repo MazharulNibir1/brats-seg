@@ -32,7 +32,7 @@ Dice under a strict rule: a region absent from the ground truth scores 1 if the 
 
 Pick one of six real BraTS test cases or load your own four scans (`.nii` or `.nii.gz`: T1, T1 with contrast, T2, FLAIR, skull-stripped and co-registered as in BraTS). The page then:
 
-- **segments** the brain with ONNX Runtime Web in a Web Worker, on the GPU through WebGPU, or on the CPU through WebAssembly where WebGPU is missing;
+- **segments** the brain with ONNX Runtime Web in a Web Worker, on the GPU through WebGPU, or on the CPU through WebAssembly where WebGPU is missing or fails;
 - **shows** the result in three slice views side by side and in a separate 3D view you can rotate and zoom ([NiiVue](https://github.com/niivue/niivue));
 - **explains** it: Grad-CAM maps precomputed for the sample cases, and a live test on any case that blanks out one scan at a time and measures how much each region's probability drops.
 

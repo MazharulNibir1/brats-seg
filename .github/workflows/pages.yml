@@ -44,7 +44,7 @@ jobs:
           mkdir -p $site/src $site/fonts $site/models $site/samples $site/$ort/dist $site/$niivue/dist
           cp web/index.html web/page.css web/THIRD_PARTY_NOTICES.txt $site/
           cp web/fonts/{albert-sans-latin.woff2,AlbertSans-OFL.txt} $site/fonts/
-          cp web/src/{main,viewer,tour,readout,plate,nifti,sliding_window,inference}.js $site/src/
+          cp web/src/{main,viewer,tour,readout,plate,nifti,sliding_window,shader_fix,inference}.js $site/src/
           cp web/models/student.json web/models/student_fp16.onnx $site/models/
           cp -r web/samples/samples.json web/samples/explain $site/samples/
           tar -xzf "$RUNNER_TEMP/$SAMPLES_ASSET" -C $site/samples

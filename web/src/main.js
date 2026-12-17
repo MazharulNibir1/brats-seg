@@ -25,7 +25,8 @@ async function fetchOk(url) {
 const slices = new Viewer($("canvas-slices"), "slices");
 const render = new Viewer($("canvas-3d"), "3d");
 const viewers = [slices, render];
-const worker = new Worker(new URL("./inference.js", import.meta.url), { type: "module" });
+const newWorker = () => new Worker(new URL("./inference.js", import.meta.url), { type: "module" });
+let worker = newWorker();
 let ticks = []; // when each window finished, for the stage timings
 
 function ask(message, transfer = []) {
@@ -56,8 +57,15 @@ function busy(on) {
   show("progress", on);
 }
 
+/** ONNX Runtime's messages can hold a whole shader: log all of it, show the start. */
+function explain(error) {
+  console.error(error);
+  return error.message.length > 200 ? `${error.message.slice(0, 200)}...` : error.message;
+}
+
 // current: the case on screen {buffers, mask, truth, sample}; sample is null for an upload.
-let models, backend, samples, current;
+// device: "webgpu" or "wasm"; backend: its name on the page.
+let models, device, backend, samples, current;
 
 const selected = () => samples.find((s) => s.case === document.querySelector("[name=sample]:checked").value);
 
@@ -65,14 +73,45 @@ async function start() {
   models = await (await fetchOk("models/student.json")).json();
   ({ samples } = await (await fetchOk("samples/samples.json")).json());
   listSamples();
+  await loadModel();
+  status("Ready. Pick a case and segment it, or choose your own four scans.");
+  busy(false);
+}
+
+/** Load the model in the worker, on `wanted` or on WebGPU where the browser has it. */
+async function loadModel(wanted) {
   const folder = new URL("models/", location.href).href;
-  const ready = await ask({ type: "load", models, folder, precision: PRECISION });
+  const ready = await ask({ type: "load", models, folder, backend: wanted, precision: PRECISION });
+  device = ready.backend;
   backend = ready.backend === "webgpu" ? "WebGPU (graphics card)" : "WebAssembly (CPU)";
   const threads = ready.backend === "wasm" && !crossOriginIsolated ? ", one thread" : "";
   $("backend").textContent = `${backend}${threads}`;
   show("wasm-note", ready.backend === "wasm");
-  status("Ready. Pick a case and segment it, or choose your own four scans.");
-  busy(false);
+}
+
+/** Segment in the worker. A browser can offer WebGPU and still fail to run the model on it, which
+ * shows only on the first run. Then stay on the CPU: in a new worker, because ONNX Runtime does
+ * not recover from a failed WebGPU run, and reading the files again, because the scans went to
+ * the old worker. Returns the result and when the scans were sent. */
+async function segment(scans, buffers) {
+  const send = async (volumes) => {
+    const data = volumes.map((scan) => scan.data);
+    const sent = performance.now();
+    const result = await ask(
+      { type: "segment", scans: data, dims: volumes[0].dims }, data.map((d) => d.buffer));
+    return { result, sent };
+  };
+  try {
+    return await send(scans);
+  } catch (error) {
+    if (device === "wasm") throw error;
+    console.error(error);
+    status("The graphics card could not run the model. Segmenting on the CPU instead, which is slower...");
+    worker.terminate();
+    worker = newWorker();
+    await loadModel("wasm");
+    return send(await Promise.all(buffers.map(readNifti)));
+  }
 }
 
 function listSamples() {
@@ -134,10 +173,7 @@ async function runCase(buffers, truth, sample) {
     await showBackground(sample?.scan ?? UPLOAD_SCAN);
     show("posters", false);
     status("Segmenting...");
-    const data = scans.map((scan) => scan.data);
-    const sent = performance.now();
-    const result = await ask(
-      { type: "segment", scans: data, dims: scans[0].dims }, data.map((d) => d.buffer));
+    const { result, sent } = await segment(scans, buffers);
     const returned = performance.now();
     current.mask = result.mask;
     viewers.forEach((v) => v.showMask(result.mask));
@@ -156,7 +192,7 @@ async function runCase(buffers, truth, sample) {
     await showExplanation(sample);
   } catch (error) {
     current = null;
-    status(`Could not segment these scans: ${error.message}`, true);
+    status(`Could not segment these scans: ${explain(error)}`, true);
   } finally {
     busy(false);
   }
@@ -237,7 +273,7 @@ async function runOcclusion() {
     status(`Occlusion: 5 window passes in ${seconds(result.ms)} on ${backend}, window from voxel `
       + `${result.start.join(", ")}.`);
   } catch (error) {
-    status(`Occlusion failed: ${error.message}`, true);
+    status(`Occlusion failed: ${explain(error)}`, true);
   } finally {
     busy(false);
   }
@@ -309,4 +345,4 @@ for (const { name } of REGIONS) {
 $("reset-3d").onclick = () => render.resetView();
 
 busy(true);
-start().catch((error) => status(`Could not start: ${error.message}`, true));
+start().catch((error) => status(`Could not start: ${explain(error)}`, true));
